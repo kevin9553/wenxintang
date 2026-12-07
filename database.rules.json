@@ -257,6 +257,9 @@
           "ring": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999"
           },
+          "river": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999"
+          },
           "$other": {
             ".validate": false
           }

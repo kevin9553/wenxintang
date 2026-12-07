@@ -193,6 +193,7 @@
             <button onclick="moveCameraPreset('mg_fish')" id="camBtn-mg_fish" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🐟 撈金魚</button>
             <button onclick="moveCameraPreset('mg_balloon')" id="camBtn-mg_balloon" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🎯 射氣球</button>
             <button onclick="moveCameraPreset('mg_ring')" id="camBtn-mg_ring" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">⭕ 套圈圈</button>
+            <button onclick="moveCameraPreset('river')" id="camBtn-river" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🎣 河畔釣魚</button>
             <button onclick="goMyHome()" id="camBtn-myhome" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🏠 我的家</button>
             <button onclick="moveCameraPreset('zhaitang')" id="camBtn-zhaitang" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🍚 齋堂</button>
             <button onclick="moveCameraPreset('yufo')" id="camBtn-yufo" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🪷 浴佛檯</button>
@@ -634,6 +635,25 @@
                 <div id="mgNote" class="text-[10px] text-stone-400 mt-1"></div>
             </div>
         </div>
+    </div>
+
+    <!-- 問心河畔：釣魚操作列（不擋住 3D 畫面，坐著就能看浮標） -->
+    <div id="riverHud" class="hidden fixed left-1/2 -translate-x-1/2 bottom-[5.6rem] sm:bottom-[6.2rem] z-50 w-[94vw] max-w-sm palace-pill rounded-2xl p-2.5 pointer-events-auto">
+        <div class="flex items-center gap-1.5 mb-1.5">
+            <div class="text-amber-300 font-bold text-sm tracking-wider flex-1">🎣 問心河畔</div>
+            <button onclick="riverShowPanel('dex')" class="px-2 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] text-amber-100 font-bold">🧺 魚簍</button>
+            <button onclick="riverShowPanel('rank')" class="px-2 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] text-amber-100 font-bold">🏆 排行</button>
+            <button onclick="stopRiverFishing()" class="px-2 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] text-amber-100 font-bold">起身</button>
+        </div>
+        <div id="rfPanel" class="hidden bg-black/35 rounded-xl p-2 mb-1.5 max-h-48 overflow-y-auto"></div>
+        <div id="rfCard" class="hidden bg-sky-950/60 border border-sky-300/30 rounded-xl p-2 mb-1.5"></div>
+        <div id="rfMsg" class="text-[12px] text-stone-100 mb-1.5 min-h-[1.1rem]"></div>
+        <div id="rfBars" class="hidden space-y-1 mb-1.5">
+            <div id="rfTenWrap" class="flex items-center gap-1.5 text-[10px] text-stone-300"><span class="w-12 shrink-0">線的張力</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div id="rfTen" class="h-full rounded-full" style="width:0%"></div></div></div>
+            <div class="flex items-center gap-1.5 text-[10px] text-stone-300"><span id="rfProgLabel" class="w-12 shrink-0">收線進度</span><div class="flex-1 h-2.5 bg-black/50 rounded-full overflow-hidden"><div id="rfProg" class="h-full rounded-full bg-sky-400" style="width:0%"></div></div></div>
+        </div>
+        <button id="rfBtn" class="w-full py-3 rounded-xl text-base font-black tracking-wider select-none touch-none btn-warm-gold">🎣 按住拋竿</button>
+        <div class="text-[10px] text-stone-400 mt-1 text-center">電腦也可以按住空白鍵</div>
     </div>
 
     <!-- 神明聖誕 -->
@@ -1490,8 +1510,9 @@
             const mtnMats = [0x4d6b57, 0x5b7a63, 0x41604f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }));
             for (let i = 0; i < 30; i++) {
                 const a = (i / 30) * Math.PI * 2 + Math.random() * 0.1;
-                const r = 170 + Math.random() * 50;
-                const h = 28 + Math.random() * 40;
+                const north = Math.sin(a) > 0.05;   // the village and 問心河畔 lie to the north: keep those peaks well behind the far bank
+                const r = north ? 248 + Math.random() * 22 : 170 + Math.random() * 50;
+                const h = (north ? 40 : 28) + Math.random() * 40;
                 const m = new THREE.Mesh(new THREE.ConeGeometry(24 + Math.random() * 22, h, 7), mtnMats[i % 3]);
                 m.position.set(Math.cos(a) * r, h / 2 - 1, Math.sin(a) * r);
                 m.rotation.y = Math.random() * Math.PI;
@@ -12166,7 +12187,7 @@
         const NET_ACT_TEXT = {
             bell: '敲響了祈福鐘 🔔', drum: '擊響了鼓樓大鼓 🥁', fireworks: '施放了煙火 🎆', firecracker: '點燃了鞭炮 🧨',
             incense: '插香參拜 🙏', bow: '合掌參拜 🙏', kowtow: '行三跪九叩大禮 🙇', meditate: '盤腿打坐 🪷', chant: '念經持咒 📖',
-            futian: '在福田池投幣許願 🪙', fortune: '在算命館問事 🔮', xiaoren: '在打小人區化解是非 👡', lantern: '點亮了一盞光明燈 🏮', jinlu: '在金爐補財庫 🔥', koi: '在觀音蓮池餵錦鯉 🐟', tigercave: '在黑虎將軍洞參拜 🐯', yufo: '在浴佛檯灌沐太子像 🪷', longquan: '在龍泉裝了一瓶龍泉水 🐉', lqdrink: '喝了一口龍泉水 🥤', vhome: '在問心村蓋好了自己的家 🏡', vdecor: '把自己的家布置得更漂亮了 🪴', vmsg: '在鄰居的信箱留了言 📮', shengdan: '獻上壽桃為神明祝壽 🍑', tofu: '在問心夜市炸臭豆腐 🍢', tofubest: '炸臭豆腐刷新了最高分 🏆', mg_fish: '在夜市撈金魚 🐟', mg_balloon: '在夜市射氣球 🎯', mg_ring: '在夜市套圈圈 ⭕', mgbest: '在夜市小遊戲刷新了最高分 🏆', jiao: '在大殿擲筊請示 🌙', chant: '隨法師早晚課共修 🙏', wish: '在許願樹掛上許願牌 🌳', yuelaoshi: '摸了月老石繫紅線 💞', zhai: '在齋堂用齋 🍚'
+            futian: '在福田池投幣許願 🪙', fortune: '在算命館問事 🔮', xiaoren: '在打小人區化解是非 👡', lantern: '點亮了一盞光明燈 🏮', jinlu: '在金爐補財庫 🔥', koi: '在觀音蓮池餵錦鯉 🐟', tigercave: '在黑虎將軍洞參拜 🐯', yufo: '在浴佛檯灌沐太子像 🪷', longquan: '在龍泉裝了一瓶龍泉水 🐉', lqdrink: '喝了一口龍泉水 🥤', vhome: '在問心村蓋好了自己的家 🏡', vdecor: '把自己的家布置得更漂亮了 🪴', vmsg: '在鄰居的信箱留了言 📮', shengdan: '獻上壽桃為神明祝壽 🍑', tofu: '在問心夜市炸臭豆腐 🍢', tofubest: '炸臭豆腐刷新了最高分 🏆', mg_fish: '在夜市撈金魚 🐟', mg_balloon: '在夜市射氣球 🎯', mg_ring: '在夜市套圈圈 ⭕', mgbest: '在夜市小遊戲刷新了最高分 🏆', river: '在問心河畔釣魚 🎣', riverbest: '在河畔釣到大尾的，刷新最大尾紀錄 🏆', jiao: '在大殿擲筊請示 🌙', chant: '隨法師早晚課共修 🙏', wish: '在許願樹掛上許願牌 🌳', yuelaoshi: '摸了月老石繫紅線 💞', zhai: '在齋堂用齋 🍚'
         };
         function onNetAct(msg) {
             if (!msg || msg.sameTab || msg.kind !== 'viewer') return;
@@ -14464,6 +14485,7 @@
             buildTofuStall();
             Object.keys(MG_INFO).forEach(buildGameStall);
             try { buildNightMarketLane(); } catch (err) { console.warn('night market', err); }
+            try { buildRiverside(goldMat); bindRiverHud(); } catch (err) { console.warn('riverside', err); }
             try { buildShengdan(); } catch (err) { console.warn('shengdan', err); }
             refreshLqChip();
             RESERVE_PLOTS.filter(pl => pl.key !== 'right').forEach(buildReservePlot);   // the right plot now holds the 龍泉 rockery   // the left plot now holds the 地藏殿
@@ -15990,7 +16012,7 @@
             street((V.x0 + V.x1) / 2, V.crossZ, V.x1 - V.x0, V.half * 2);
             // low bamboo fence around the outer edge
             const fenceMat = new THREE.MeshStandardMaterial({ color: 0xb59a5c, roughness: 0.8 });
-            const rails = [[V.x0 - 1, V.z0 + 0.6, V.x0 - 1, V.z1], [V.x1 + 1, V.z0 + 0.6, V.x1 + 1, V.z1], [V.x0 - 1, V.z1, V.x1 + 1, V.z1]];
+            const rails = [[V.x0 - 1, V.z0 + 0.6, V.x0 - 1, V.z1], [V.x1 + 1, V.z0 + 0.6, V.x1 + 1, V.z1], [V.x0 - 1, V.z1, V.axisX - RIVER.gate - 0.2, V.z1], [V.axisX + RIVER.gate + 0.2, V.z1, V.x1 + 1, V.z1]];   // the north side opens onto 問心河畔
             const posts = [];
             rails.forEach(([x1, z1, x2, z2]) => {
                 const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(x2 - x1, z2 - z1);
@@ -16036,7 +16058,7 @@
             for (let x = V.x0 + 4; x < V.x1 - 2; x += 8) spots.push([x + rnd() * 3, V.z1 - 1.5 - rnd()]);
             [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => spots.push([V.axisX + a * (V.half + 1.6), V.crossZ + b * (V.half + 1.6)]));
             const ok = ([x, z]) => !V.plots.some(p => Math.abs(x - p.x) < V.W / 2 + 0.6 && Math.abs(z - p.z) < V.D / 2 + 0.6 && (p.rot === 0 || Math.abs(p.rot) === Math.PI)) && !V.plots.some(p => Math.abs(x - p.x) < V.D / 2 + 0.6 && Math.abs(z - p.z) < V.W / 2 + 0.6 && Math.abs(Math.abs(p.rot) - Math.PI / 2) < 0.01);
-            const trees = spots.filter(ok);
+            const trees = spots.filter(ok).filter(([x, z]) => !(Math.abs(x - V.axisX) < RIVER.gate + 2 && z > V.z1 - 5));
             const TM = treeMats();
             const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1, 6).translate(0, 0.5, 0), TM.bark, trees.length);
             const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), TM.leaf, trees.length * 3);
@@ -18636,17 +18658,635 @@
             const x = S.canvas.getContext('2d');
             x.fillStyle = '#1f3a2c'; x.fillRect(0, 0, 256, 320);
             x.strokeStyle = '#8a5a32'; x.lineWidth = 10; x.strokeRect(5, 5, 246, 310);
-            x.fillStyle = '#fde68a'; x.textAlign = 'center'; x.font = '900 32px "LXGW WenKai TC","Noto Serif TC",serif'; x.fillText(MG_INFO[key].title, 128, 50);
+            x.fillStyle = '#fde68a'; x.textAlign = 'center'; x.font = '900 32px "LXGW WenKai TC","Noto Serif TC",serif'; x.fillText(key === 'river' ? '最大尾排行' : MG_INFO[key].title, 128, 50);
             x.font = '700 24px "LXGW WenKai TC","Noto Serif TC",serif';
             if (!list.length) { x.fillStyle = '#e8f0e0'; x.fillText('等你來挑戰！', 128, 170); }
-            list.forEach((r, i) => { const y = 96 + i * 36; x.textAlign = 'left'; x.fillStyle = i < 3 ? ['#facc15', '#e5e7eb', '#f59e0b'][i] : '#e8f0e0'; x.fillText(`${i + 1}. ${r.name}`, 22, y); x.textAlign = 'right'; x.fillText(String(r.score), 234, y); });
+            list.forEach((r, i) => { const y = 96 + i * 36; x.textAlign = 'left'; x.fillStyle = i < 3 ? ['#facc15', '#e5e7eb', '#f59e0b'][i] : '#e8f0e0'; x.fillText(`${i + 1}. ${r.name}`, 22, y); x.textAlign = 'right'; x.fillText(key === 'river' ? (r.score / 1000).toFixed(1) + 'kg' : String(r.score), 234, y); });
             S.tex.needsUpdate = true;
         }
-        function refreshGameBoards() { Object.keys(MG_INFO).forEach(refreshGameBoard); }
+        function refreshGameBoards() { Object.keys(MG_INFO).forEach(refreshGameBoard); refreshGameBoard('river'); }
         function updateGameStalls(t) {
             MG_VENDORS.forEach(o => { const ud = o.v.userData; if (ud && ud.rightArm) ud.rightArm.rotation.x = -0.9 + Math.sin(t * 2.2 + o.ph) * 0.35; if (ud && ud.headGroup) ud.headGroup.rotation.y = Math.sin(t * 0.5 + o.ph) * 0.4; });
             const S = MG_STALLS.fish; if (!S || !S.fish) return;
             S.fish.forEach((f, i) => { const a = t * 0.6 + f.userData.ph; f.position.x = Math.sin(a) * 0.95; f.position.z = Math.cos(a * 1.3 + i) * 0.28; f.rotation.y = Math.atan2(Math.cos(a) * 0.95, -Math.sin(a * 1.3 + i) * 0.36) + Math.PI / 2; });
+        }
+
+
+        // ---------------------------------------------------------------- 問心河畔：村子北邊的竹籬開了一道門，走過河堤步道就是可以釣魚的河邊
+        // 河面在 y -0.3（村外地面是 -0.52），兩岸草地 y 0，岸邊有泥坡、卵石、蘆葦與柳樹；木棧釣魚台伸進河裡
+        const RIVER = { gate: 3.0, z0: 136, bankZ: 147.5, farZ: 162.5, y: -0.3, xA: -205, xB: 205, walkX0: -50, walkX1: 66,
+            pier: { x: 8.5, hw: 1.35, z0: 145.2, z1: 154.6, y: 0.32 },
+            spots: [], ripples: [], jumps: [], ducks: [], willowSway: [], board: null };
+        RIVER.spots = [
+            { name: '釣魚台', x: RIVER.pier.x, z: RIVER.pier.z1 - 0.2, y: RIVER.pier.y - 0.42, far: 1.0 },
+            { name: '柳樹下', x: -24.5, z: RIVER.bankZ - 0.55, y: 0.0, far: 0.75 },
+            { name: '大石頭', x: 34.0, z: RIVER.bankZ - 0.45, y: 0.14, far: 0.85 }
+        ];
+        const onRiverPier = (x, z) => Math.abs(x - RIVER.pier.x) < RIVER.pier.hw - 0.15 && z > RIVER.pier.z0 - 0.2 && z < RIVER.pier.z1 - 0.1;
+        // walk limits on the riverside: the bank stops at the water, the pier sticks out into it
+        function riverClamp(pos, nx, nz) {
+            nx = Math.max(RIVER.walkX0, Math.min(RIVER.walkX1, nx));
+            const inGate = x => Math.abs(x - VILLAGE.axisX) < RIVER.gate - 0.4;
+            const back = inGate(nx) && inGate(pos.x) ? VILLAGE.z1 - 3 : VILLAGE.z1 + 0.7;
+            const P = RIVER.pier, pw = P.hw - 0.2, inPierX = x => Math.abs(x - P.x) < pw;
+            let front = RIVER.bankZ - 0.45;
+            if (pos.z > RIVER.bankZ - 0.5 && inPierX(pos.x)) { nx = Math.max(P.x - pw + 0.01, Math.min(P.x + pw - 0.01, nx)); front = P.z1 - 0.35; }   // out on the pier: the rails/edges keep you on the boards
+            else if (inPierX(nx) && inPierX(pos.x)) front = P.z1 - 0.35;
+            return [nx, Math.max(back, Math.min(front, nz))];
+        }
+
+        function riverWaterTextures() {
+            // normal map from a tiling field of soft ripples
+            const N = 256, h = new Float32Array(N * N);
+            const waves = Array.from({ length: 14 }, (_, i) => ({ kx: Math.round(Math.cos(i * 2.1) * (2 + i % 5)), ky: Math.round(Math.sin(i * 1.7) * (2 + (i * 3) % 6)), a: 1 / (1 + i * 0.35), p: i * 1.3 }));
+            for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+                let v = 0; waves.forEach(w => { v += Math.sin((w.kx * x + w.ky * y) / N * Math.PI * 2 + w.p) * w.a; }); h[y * N + x] = v;
+            }
+            const c = document.createElement('canvas'); c.width = c.height = N;
+            const x = c.getContext('2d'), img = x.createImageData(N, N);
+            for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+                const dx = h[j * N + (i + 1) % N] - h[j * N + (i + N - 1) % N], dy = h[((j + 1) % N) * N + i] - h[((j + N - 1) % N) * N + i];
+                const nx = -dx * 0.9, ny = -dy * 0.9, nz = 1, l = Math.hypot(nx, ny, nz), o = (j * N + i) * 4;
+                img.data[o] = (nx / l * 0.5 + 0.5) * 255; img.data[o + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[o + 2] = (nz / l * 0.5 + 0.5) * 255; img.data[o + 3] = 255;
+            }
+            x.putImageData(img, 0, 0);
+            const nrm = new THREE.CanvasTexture(c); nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping;
+            return { nrm };
+        }
+
+        // 柳樹: a leaning trunk and long strands of leaves hanging down to the water
+        function riverWillowGeos() {
+            if (riverWillowGeos.g) return riverWillowGeos.g;
+            return (riverWillowGeos.g = (() => {
+                const K = vPlantKit(), rnd = K.rnd, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+                const trunk = new THREE.CatmullRomCurve3([V3(0, 0, 0), V3(0.1, 1.0, 0.15), V3(0.05, 2.0, 0.45), V3(0.2, 2.9, 0.7), V3(0.3, 3.3, 0.8)]);
+                const bark = [vTaperTube(trunk, 16, 0.26, 0.1, 10), new THREE.CylinderGeometry(0.24, 0.4, 0.3, 10).translate(0, 0.15, 0)];
+                const tips = [];
+                for (let k = 0; k < 7; k++) {
+                    const a = k * 0.9 + 0.2, s = trunk.getPointAt(0.62 + k * 0.05), e = V3(s.x + Math.cos(a) * 1.6, s.y + 0.7 + rnd() * 0.4, s.z + Math.sin(a) * 1.6);
+                    bark.push(vTaperTube(new THREE.CatmullRomCurve3([s, V3((s.x + e.x) / 2, e.y + 0.15, (s.z + e.z) / 2), e]), 8, 0.08, 0.025, 6));
+                    tips.push(e);
+                }
+                // hanging strands: narrow leaf cards stacked downward with a slight outward curve
+                const P = [], N = [], U = [], C = [], idx = [];
+                for (let i = 0; i < 170; i++) {
+                    const t = tips[i % tips.length], a = rnd() * Math.PI * 2, r = rnd() * 1.3;
+                    let px = t.x + Math.cos(a) * r, py = t.y + rnd() * 0.3, pz = t.z + Math.sin(a) * r;
+                    const L = 1.8 + rnd() * 1.6, segs = 5, ry = rnd() * Math.PI, ow = 0.05 + rnd() * 0.035;
+                    const ox = Math.cos(a) * 0.12, oz = Math.sin(a) * 0.12;
+                    for (let sgi = 0; sgi < segs; sgi++) {
+                        const y0 = py - L * sgi / segs, y1 = py - L * (sgi + 1) / segs, w = ow * (1 - sgi * 0.18);
+                        const x0 = px + ox * sgi, z0 = pz + oz * sgi, x1 = px + ox * (sgi + 1), z1 = pz + oz * (sgi + 1);
+                        const cs = Math.cos(ry) * w, sn = Math.sin(ry) * w, base = P.length / 3;
+                        P.push(x0 - cs, y0, z0 - sn, x0 + cs, y0, z0 + sn, x1 + cs, y1, z1 + sn, x1 - cs, y1, z1 - sn);
+                        for (let q = 0; q < 4; q++) { N.push(Math.cos(a), 0.4, Math.sin(a)); }
+                        const u0 = rnd() * 0.6 + 0.2; U.push(u0 - 0.06, 0.2 + sgi * 0.13, u0 + 0.06, 0.2 + sgi * 0.13, u0 + 0.06, 0.33 + sgi * 0.13, u0 - 0.06, 0.33 + sgi * 0.13);
+                        const sh = 0.75 + 0.25 * (1 - sgi / segs);
+                        for (let q = 0; q < 4; q++) C.push(sh * 0.95, sh * 1.05, sh * 0.7);
+                        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+                    }
+                }
+                const leaf = new THREE.BufferGeometry();
+                leaf.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+                leaf.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+                leaf.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+                leaf.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+                leaf.setIndex(idx);
+                const crown = vFoliageGeo(tips.map(t => [t.x, t.y, t.z, 0.6, 12, 0.6]), V3(0.3, 3.4, 0.8), rnd);
+                return { bark: vMergeGeos(bark), leaf, crown };
+            })());
+        }
+
+        function buildRiverside(goldMat) {
+            const R = RIVER, VM = villageMats(), M = VM.M, K = vPlantKit();
+            const g = new THREE.Group(); templeGroup.add(g); R.group = g;
+            const add = (geo, mat, x, y, z, ry = 0, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; };
+            const plane = (x0, x1, z0, z1, y, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; g.add(m); return m; };
+            const grassMat = (w, d) => { const t = VM.grassTex.clone(); t.needsUpdate = true; t.repeat.set(w / 6, d / 6); return new THREE.MeshStandardMaterial({ map: t, color: 0x9cc47a, roughness: 0.95 }); };
+            const W = R.xB - R.xA;
+            // near bank (village side) and far bank, each with a grassy berm down to the land outside
+            plane(R.xA, R.xB, R.z0, R.bankZ, 0.004, grassMat(W, R.bankZ - R.z0));
+            plane(R.xA, R.xB, R.farZ, 215, 0.004, grassMat(W, 215 - R.farZ));
+            const slope = (zA, yA, zB, yB, mat, x0 = R.xA, x1 = R.xB) => {   // a strip from the edge (zA,yA) down to (zB,yB); texture v=1 at A
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.Float32BufferAttribute([x0, yA, zA, x1, yA, zA, x1, yB, zB, x0, yB, zB], 3));
+                geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+                geo.setIndex(zB > zA ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
+                geo.computeVertexNormals();
+                const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m); return m;
+            };
+            const berm = grassMat(W, 4);
+            [[R.xA, VILLAGE.x0 - 2], [VILLAGE.x1 + 2, R.xB]].forEach(([a, b]) => slope(R.z0, 0.004, R.z0 - 4, -0.52, berm, a, b));
+            slope(215, 0.004, 220, -0.52, berm);
+            // muddy banks with a pebble line running down to the water
+            const mudC = document.createElement('canvas'); mudC.width = 256; mudC.height = 32;
+            const mx = mudC.getContext('2d'); const mg = mx.createLinearGradient(0, 0, 0, 32); mg.addColorStop(0, '#6f7a48'); mg.addColorStop(0.35, '#7a6a4c'); mg.addColorStop(1, '#4a4234'); mx.fillStyle = mg; mx.fillRect(0, 0, 256, 32);
+            for (let i = 0; i < 500; i++) { mx.fillStyle = `rgba(${150 + Math.random() * 60},${140 + Math.random() * 50},${120 + Math.random() * 40},${0.4 + Math.random() * 0.4})`; mx.beginPath(); mx.ellipse(Math.random() * 256, 8 + Math.random() * 24, 1 + Math.random() * 2.5, 0.8 + Math.random() * 1.6, 0, 0, 7); mx.fill(); }
+            const mudT = new THREE.CanvasTexture(mudC); mudT.wrapS = THREE.RepeatWrapping; mudT.repeat.set(W / 8, 1);
+            const mudM = new THREE.MeshStandardMaterial({ map: mudT, roughness: 0.95 });
+            slope(R.bankZ, 0.004, R.bankZ + 1.4, -0.56, mudM);
+            slope(R.farZ, 0.004, R.farZ - 1.4, -0.56, mudM);
+            // the water itself
+            const WT = riverWaterTextures(); WT.nrm.repeat.set(W / 9, (R.farZ - R.bankZ) / 9);
+            const water = new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: WT.nrm, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.9, envMapIntensity: 1.2 });
+            const wz0 = R.bankZ + 0.6, wz1 = R.farZ - 0.6, wGeo = new THREE.PlaneGeometry(W, wz1 - wz0, 1, 24), wCol = [], shallow = new THREE.Color(0x5d7a5e), deep = new THREE.Color(0x1f5568), cc0 = new THREE.Color();
+            for (let i = 0; i < wGeo.attributes.position.count; i++) { const v = wGeo.attributes.position.getY(i) / (wz1 - wz0) + 0.5, d = Math.min(1, Math.sin(v * Math.PI) * 1.6); cc0.copy(shallow).lerp(deep, d); wCol.push(cc0.r, cc0.g, cc0.b); }
+            wGeo.setAttribute('color', new THREE.Float32BufferAttribute(wCol, 3));
+            const wm = new THREE.Mesh(wGeo, water); wm.rotation.x = -Math.PI / 2; wm.position.set((R.xA + R.xB) / 2, R.y, (wz0 + wz1) / 2); wm.receiveShadow = true; wm.renderOrder = 1; wm.userData.noMerge = true; g.add(wm);
+            R.water = water; R.nrm = WT.nrm;
+            // stepping stones and rocks along both water lines (one instanced mesh)
+            const rockGeo = new THREE.DodecahedronGeometry(0.5, 0), rockMat = new THREE.MeshStandardMaterial({ color: 0x8a877d, roughness: 0.9, flatShading: true });
+            const rocks = [], rr = seededRandom(4242);
+            for (let x = -120; x < 120; x += 1.2 + rr() * 2.5) { rocks.push([x, R.bankZ + 0.5 + rr() * 0.6, 0.25 + rr() * 0.45]); rocks.push([x + rr(), R.farZ - 0.5 - rr() * 0.6, 0.25 + rr() * 0.5]); }
+            const rockIM = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length + 1), d0 = new THREE.Object3D();
+            rocks.forEach(([x, z, s], i) => { d0.position.set(x, -0.42 + s * 0.2, z); d0.rotation.set(rr() * 3, rr() * 3, rr() * 3); d0.scale.set(s * (1 + rr() * 0.6), s * 0.55, s); d0.updateMatrix(); rockIM.setMatrixAt(i, d0.matrix); });
+            // the big flat rock for the 大石頭 fishing spot
+            d0.position.set(R.spots[2].x, -0.1, R.spots[2].z + 0.2); d0.rotation.set(0, 0.4, 0); d0.scale.set(2.4, 0.5, 1.6); d0.updateMatrix(); rockIM.setMatrixAt(rocks.length, d0.matrix);
+            rockIM.castShadow = true; rockIM.receiveShadow = true; g.add(rockIM);
+            // reeds in clumps at the water's edge, cattails poking up
+            const reedGeo = new THREE.ConeGeometry(0.025, 1.6, 3).translate(0, 0.8, 0), reedMat = new THREE.MeshStandardMaterial({ color: 0x7d9a4a, roughness: 0.85 });
+            const reeds = [];
+            const clump = (cx, cz, n) => { for (let k = 0; k < n; k++) reeds.push([cx + (rr() - 0.5) * 1.4, cz + (rr() - 0.5) * 0.9, 0.6 + rr() * 0.7, (rr() - 0.5) * 0.5, (rr() - 0.5) * 0.5]); };
+            for (let x = -110; x < 110; x += 4 + rr() * 7) { if (Math.abs(x - R.pier.x) < 4 || R.spots.some(s => Math.abs(s.x - x) < 3.5)) continue; clump(x, R.bankZ + 0.9, 9 + (rr() * 8 | 0)); }
+            for (let x = -110; x < 110; x += 3 + rr() * 6) clump(x, R.farZ - 0.9, 10 + (rr() * 8 | 0));
+            const reedIM = new THREE.InstancedMesh(reedGeo, reedMat, reeds.length);
+            const catIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 0.9 }), Math.ceil(reeds.length / 4));
+            let ci = 0;
+            reeds.forEach(([x, z, s, ax, az], i) => {
+                d0.position.set(x, -0.45, z); d0.rotation.set(ax, 0, az); d0.scale.set(1, s, 1); d0.updateMatrix(); reedIM.setMatrixAt(i, d0.matrix);
+                if (i % 4 === 0 && ci < catIM.count) { const top = new THREE.Vector3(0, 1.6 * s * 0.92, 0).applyEuler(d0.rotation); d0.position.set(x + top.x, -0.45 + top.y, z + top.z); d0.scale.set(1, 1, 1); d0.updateMatrix(); catIM.setMatrixAt(ci++, d0.matrix); }
+            });
+            catIM.count = ci;
+            reedIM.castShadow = true; g.add(reedIM, catIM);
+            R.reeds = reedIM;
+            // lily pads with a few pink flowers in the slow water by the near bank
+            const padGeo = new THREE.CircleGeometry(0.35, 14, 0.3, Math.PI * 2 - 0.3).rotateX(-Math.PI / 2), padMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.6, side: THREE.DoubleSide });
+            const pads = []; for (let k = 0; k < 60; k++) { const x = -60 + rr() * 50 + (k % 2 ? 70 : 0), z = R.bankZ + 1.6 + rr() * 2.5; if (Math.abs(x - R.pier.x) > 3) pads.push([x, z, 0.6 + rr() * 0.7]); }
+            const padIM = new THREE.InstancedMesh(padGeo, padMat, pads.length);
+            pads.forEach(([x, z, s], i) => { d0.position.set(x, R.y + 0.015, z); d0.rotation.set(0, rr() * 6.28, 0); d0.scale.set(s, 1, s); d0.updateMatrix(); padIM.setMatrixAt(i, d0.matrix); });
+            g.add(padIM);
+            const lotusMat = new THREE.MeshStandardMaterial({ color: 0xf2a7c3, roughness: 0.5, emissive: 0x552233, emissiveIntensity: 0.2 });
+            pads.filter((_, i) => i % 6 === 0).forEach(([x, z]) => { const f = add(new THREE.SphereGeometry(0.11, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), lotusMat, x + 0.05, R.y + 0.02, z, 0, false); f.scale.y = 1.3; });
+
+            // 河堤步道: stone path from the north gate and along the bank
+            const pathT = VM.slabTex.clone(); pathT.needsUpdate = true; pathT.repeat.set(4 / 3, (R.bankZ - R.z0) / 3);
+            plane(VILLAGE.axisX - 2, VILLAGE.axisX + 2, R.z0, R.bankZ - 2.6, 0.022, new THREE.MeshStandardMaterial({ map: pathT, roughness: 0.9 }));
+            const walkT = VM.slabTex.clone(); walkT.needsUpdate = true; walkT.repeat.set((R.walkX1 - R.walkX0) / 3, 2.4 / 3);
+            plane(R.walkX0, R.walkX1, R.bankZ - 3.8, R.bankZ - 1.4, 0.024, new THREE.MeshStandardMaterial({ map: walkT, roughness: 0.9 }));
+            // the north gate in the fence: two posts and a beam with a 問心河畔 board
+            const darkWood = VM.darkWood;
+            [-1, 1].forEach(s => { add(vBox(0.22, 2.7, 0.22), darkWood, VILLAGE.axisX + s * (R.gate + 0.1), 1.35, R.z0); colliders.push({ x: VILLAGE.axisX + s * (R.gate + 0.1), z: R.z0, r: 0.25 }); });
+            add(vBox(R.gate * 2 + 1.0, 0.18, 0.26), darkWood, VILLAGE.axisX, 2.62, R.z0);
+            add(new THREE.CylinderGeometry(0.05, 0.05, R.gate * 2 + 1.3, 6).rotateZ(Math.PI / 2), VM.M.darkStone || darkWood, VILLAGE.axisX, 2.78, R.z0);
+            const sc = document.createElement('canvas'); sc.width = 512; sc.height = 128;
+            const sx = sc.getContext('2d'); sx.fillStyle = '#e9dcc0'; sx.fillRect(0, 0, 512, 128); sx.strokeStyle = '#5a3a1e'; sx.lineWidth = 10; sx.strokeRect(5, 5, 502, 118);
+            sx.fillStyle = '#2f4a6b'; sx.font = '900 72px "LXGW WenKai TC","Noto Serif TC",serif'; sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.fillText('問心河畔', 256, 68);
+            const signTex = new THREE.CanvasTexture(sc);
+            const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.8 });
+            [[0, 0.07], [Math.PI, -0.07]].forEach(([ry, dz]) => add(new THREE.PlaneGeometry(2.4, 0.6), signMat, VILLAGE.axisX, 2.25, R.z0 + dz, ry, false));
+            add(vBox(2.5, 0.68, 0.1), darkWood, VILLAGE.axisX, 2.25, R.z0);
+            // 木棧釣魚台
+            const P = R.pier, plank = VM.lightWood, post = new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.85 });
+            for (let z = P.z0 + 0.15, k = 0; z < P.z1; z += 0.3, k++) { const b = add(vBox(P.hw * 2 - 0.04 * (k % 3), 0.07, 0.27), plank, P.x + ((k * 7) % 5 - 2) * 0.01, P.y - 0.035 + (k % 4 === 1 ? 0.006 : 0), z); b.userData.noMerge = false; }
+            [-1, 1].forEach(s => add(vBox(0.12, 0.18, P.z1 - P.z0), post, P.x + s * (P.hw - 0.2), P.y - 0.16, (P.z0 + P.z1) / 2));
+            for (let z = P.z0 + 0.3; z <= P.z1 - 0.1; z += 2.3) [-1, 1].forEach(s => add(new THREE.CylinderGeometry(0.09, 0.1, 1.4, 8), post, P.x + s * (P.hw - 0.12), P.y - 0.62, z));
+            // rails along both sides, leaving the far end open for fishing
+            for (let z = P.z0 + 0.3; z <= P.z1 - 2.5; z += 1.6) [-1, 1].forEach(s => add(vBox(0.09, 0.9, 0.09), post, P.x + s * (P.hw - 0.1), P.y + 0.45, z));
+            [-1, 1].forEach(s => { add(vBox(0.08, 0.08, P.z1 - P.z0 - 2.4), plank, P.x + s * (P.hw - 0.1), P.y + 0.9, (P.z0 + 0.3 + P.z1 - 2.5) / 2 + 0.05); add(vBox(0.05, 0.05, P.z1 - P.z0 - 2.4), plank, P.x + s * (P.hw - 0.1), P.y + 0.5, (P.z0 + 0.3 + P.z1 - 2.5) / 2 + 0.05); });
+            // a step up onto the pier from the path
+            add(vBox(P.hw * 2, 0.16, 0.5), M.stone || plank, P.x, 0.08, P.z0 - 0.3);
+            // bucket, tackle box and a rod rack at the pier's end
+            const blue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 }), red = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 });
+            add(new THREE.CylinderGeometry(0.2, 0.16, 0.34, 14, 1, true), blue, P.x + 0.85, P.y + 0.17, P.z1 - 1.0).material.side = THREE.DoubleSide;
+            add(new THREE.CircleGeometry(0.19, 14).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x40707a, roughness: 0.1, metalness: 0.3 }), P.x + 0.85, P.y + 0.26, P.z1 - 1.0, 0, false);
+            add(vBox(0.42, 0.2, 0.26), red, P.x - 0.9, P.y + 0.1, P.z1 - 1.2, 0.3);
+            add(vBox(0.43, 0.04, 0.27), new THREE.MeshStandardMaterial({ color: 0x7f1d1d }), P.x - 0.9, P.y + 0.215, P.z1 - 1.2, 0.3);
+            // the three fishing spots: a low stool on the pier and on the bank (click to fish)
+            const stoolM = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+            R.spots.forEach((sp, i) => {
+                const click = { interactType: 'riverfish', spot: i, label: `🎣 ${sp.name}（點擊坐下來釣魚）` };
+                const sg = new THREE.Group(); if (i === 0) sg.position.set(sp.x + 0.75, P.y, sp.z - 0.5); else sg.position.set(sp.x, sp.y, sp.z); g.add(sg);
+                const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.04, 14), stoolM); seat.position.y = 0.32; sg.add(seat);
+                for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; const l = new THREE.Mesh(vBox(0.04, 0.32, 0.04), stoolM); l.position.set(Math.cos(a) * 0.13, 0.16, Math.sin(a) * 0.13); sg.add(l); }
+                // a rod leaning on a forked stick, waiting
+                const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.02, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0x3b2a1a, roughness: 0.5 }));
+                rod.position.set(-0.6, 0.75, 0.35); rod.rotation.x = 1.0; sg.add(rod);
+                const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 5), post); fork.position.set(-0.6, 0.3, 0.1); sg.add(fork);
+                sg.traverse(o => { if (o.isMesh) { o.userData = { ...click }; clickableMeshes.push(o); o.castShadow = true; } });
+                const an = new THREE.Object3D(); an.position.set(0, 1.5, 0); sg.add(an);
+                registerMinorLabel(an, 0, `🎣 ${sp.name}`, () => startRiverFishing(i));
+                const lb = tracked3DLabels[tracked3DLabels.length - 1]; if (lb) lb.maxDist = 26;
+            });
+            // willows on the near bank, more trees across the river
+            const WG = riverWillowGeos();
+            const willows = [[-21.2, R.bankZ - 1.7, 2.2], [-38, R.bankZ - 2.2, 1.6], [-8, R.bankZ - 2.4, 0.8], [22, R.bankZ - 2.6, -2.0], [44, R.bankZ - 2.3, 2.6], [58, R.bankZ - 2.6, 1.2]];
+            const wb = new THREE.InstancedMesh(WG.bark, K.bark, willows.length), wl = new THREE.InstancedMesh(WG.leaf, new THREE.MeshStandardMaterial({ color: 0x6f9a3e, vertexColors: true, side: THREE.DoubleSide, roughness: 0.75 }), willows.length), wc = new THREE.InstancedMesh(WG.crown, K.leaf, willows.length);
+            willows.forEach(([x, z, ry], i) => { d0.position.set(x, 0, z); d0.rotation.set(0, ry, 0); const s = 1.05 + (i % 3) * 0.12; d0.scale.set(s, s, s); d0.updateMatrix(); [wb, wl, wc].forEach(m => m.setMatrixAt(i, d0.matrix)); colliders.push({ x, z, r: 0.4 }); });
+            [wb, wl, wc].forEach(m => { m.castShadow = m.receiveShadow = true; g.add(m); });
+            const far = [], tb = vTreeGeos(), tl = vTreeLeafGeo();
+            for (let x = -150; x < 150; x += 5 + rr() * 6) far.push([x, R.farZ + 3 + rr() * 9, 2.2 + rr() * 1.6]);
+            const fb = new THREE.InstancedMesh(tb, K.bark, far.length), fl = new THREE.InstancedMesh(tl, K.leaf, far.length);
+            far.forEach(([x, z, s], i) => { d0.position.set(x, 0, z); d0.rotation.set(0, rr() * 6.28, 0); d0.scale.set(s, s * (0.9 + rr() * 0.3), s); d0.updateMatrix(); fb.setMatrixAt(i, d0.matrix); fl.setMatrixAt(i, d0.matrix); });
+            fb.castShadow = fl.castShadow = true; g.add(fb, fl);
+            // bamboo groves and rice paddies on the far side
+            const bambooM = new THREE.MeshStandardMaterial({ color: 0x6f9a3c, roughness: 0.6 }), bam = [];
+            [[-70, 172], [-20, 176], [30, 171], [85, 175]].forEach(([cx, cz]) => { for (let k = 0; k < 26; k++) bam.push([cx + (rr() - 0.5) * 5, cz + (rr() - 0.5) * 4, 4 + rr() * 3]); });
+            const bamIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 1, 6).translate(0, 0.5, 0), bambooM, bam.length);
+            bam.forEach(([x, z, h], i) => { d0.position.set(x, 0, z); d0.rotation.set((rr() - 0.5) * 0.2, 0, (rr() - 0.5) * 0.2); d0.scale.set(1, h, 1); d0.updateMatrix(); bamIM.setMatrixAt(i, d0.matrix); });
+            bamIM.castShadow = true; g.add(bamIM);
+            const bamLeaf = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x5f8f3a, roughness: 0.8, flatShading: true }), bam.length);
+            bam.forEach(([x, z, h], i) => { d0.position.set(x, h - 0.4, z); d0.rotation.set(0, rr() * 6, 0); d0.scale.set(0.9, 1.3, 0.9); d0.updateMatrix(); bamLeaf.setMatrixAt(i, d0.matrix); });
+            g.add(bamLeaf);
+            const paddyC = document.createElement('canvas'); paddyC.width = paddyC.height = 64;
+            const px = paddyC.getContext('2d'); px.fillStyle = '#7fae4f'; px.fillRect(0, 0, 64, 64); for (let r = 0; r < 64; r += 4) { px.fillStyle = 'rgba(60,110,40,0.55)'; px.fillRect(0, r, 64, 1.5); }
+            const paddyT = new THREE.CanvasTexture(paddyC); paddyT.wrapS = paddyT.wrapT = THREE.RepeatWrapping; paddyT.repeat.set(5, 5);
+            const paddyM = new THREE.MeshStandardMaterial({ map: paddyT, roughness: 0.9 });
+            [[-110, 190], [-45, 192], [20, 190], [70, 194], [120, 190]].forEach(([x, z]) => { plane(x - 14, x + 14, z - 9, z + 9, 0.012, paddyM); });
+            // a red arched stone bridge further downstream (scenery: the path ends before it)
+            const bridgeX = -62, span = R.farZ - R.bankZ + 4, stoneM = new THREE.MeshStandardMaterial({ color: 0xb7afa2, roughness: 0.85 }), railM = new THREE.MeshStandardMaterial({ color: 0xa3241c, roughness: 0.5 });
+            for (let k = 0; k <= 20; k++) {
+                const t = k / 20, z = R.bankZ - 2 + t * span, y = Math.sin(t * Math.PI) * 2.4, t2 = Math.min(1, t + 0.05), dz = span * 0.05, dy = Math.sin(t2 * Math.PI) * 2.4 - y;
+                const seg = add(vBox(2.6, 0.32, span / 20 + 0.08), stoneM, bridgeX, y + 0.05, z); seg.rotation.x = -Math.atan2(dy, dz);
+                if (k % 2 === 0) [-1, 1].forEach(s => add(vBox(0.12, 0.7, 0.12), railM, bridgeX + s * 1.22, y + 0.5, z));
+            }
+            const railCurve = s => new THREE.CatmullRomCurve3(Array.from({ length: 21 }, (_, k) => new THREE.Vector3(bridgeX + s * 1.22, Math.sin(k / 20 * Math.PI) * 2.4 + 0.85, R.bankZ - 2 + k / 20 * span)));
+            [-1, 1].forEach(s => add(new THREE.TubeGeometry(railCurve(s), 40, 0.06, 6), railM, 0, 0, 0));
+            colliders.push({ x: bridgeX, z: R.bankZ - 2, r: 1.6 });
+            // lanterns along the bank walk (lit at night)
+            [-42, -16, 26, 52].forEach(x => buildLanternPost(x, R.bankZ - 4.3, 0, VM.lantern, goldMat));
+            // a few ducks paddling about
+            const duckW = new THREE.MeshStandardMaterial({ color: 0xf5f1e6, roughness: 0.6 }), duckB = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.7 }), beak = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 }), dgreen = new THREE.MeshStandardMaterial({ color: 0x1f6b45, roughness: 0.4 });
+            for (let k = 0; k < 4; k++) {
+                const d = new THREE.Group(), male = k % 2 === 0;
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 9), male ? duckB : duckW); body.scale.set(0.85, 0.7, 1.3); d.add(body);
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), male ? dgreen : duckW); head.position.set(0, 0.2, 0.22); d.add(head);
+                const bk = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 6).rotateX(Math.PI / 2), beak); bk.position.set(0, 0.18, 0.34); d.add(bk);
+                const tail = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 5).rotateX(-Math.PI / 2 - 0.5), male ? duckB : duckW); tail.position.set(0, 0.08, -0.3); d.add(tail);
+                d.traverse(o => { if (o.isMesh) o.castShadow = true; });
+                g.add(d);
+                R.ducks.push({ d, cx: -30 + k * 22, cz: R.bankZ + 5 + (k % 3) * 2.5, r: 3 + k, ph: k * 1.7, sp: 0.12 + k * 0.02 });
+            }
+            // an old fisherman in a straw hat who is always here
+            try {
+                const v = createLookDoll({ shirt: 0x6b7280, hair: 0xb9b2a6, style: 'short', gender: 'm', age: 'old', hat: 'straw', skin: 0xd9a77e, mood: 'smile', sash: 0x3f3f46, pants: 0x1f2937, acc: 'none', beard: 'none', skirt: false });
+                v.position.set(-46, 0.02, R.bankZ - 0.6); v.rotation.y = 0.15; g.add(v);
+                const ud = v.userData; if (ud.legs) ud.legs.forEach(l => { l.rotation.x = -1.3; });
+                if (ud.rightArm) { ud.rightArm.rotation.x = -1.05; ud.leftArm.rotation.x = -0.9; }
+                v.traverse(o => { if (o.isMesh) o.castShadow = true; });
+                const st = new THREE.Group(); st.position.set(-46, 0, R.bankZ - 0.75); g.add(st);
+                const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.04, 14), stoolM); seat.position.y = 0.32; st.add(seat);
+                for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; const l = new THREE.Mesh(vBox(0.04, 0.32, 0.04), stoolM); l.position.set(Math.cos(a) * 0.13, 0.16, Math.sin(a) * 0.13); st.add(l); }
+                v.position.y = 0.12;
+                R.oldman = { v, rig: makeFishingRig(g) };
+                colliders.push({ x: -46, z: R.bankZ - 0.65, r: 0.5 });
+            } catch (e) { console.warn('river old man', e); }
+            // the 最大尾 leaderboard beside the pier
+            const bc = document.createElement('canvas'); bc.width = 256; bc.height = 320;
+            const btex = new THREE.CanvasTexture(bc);
+            const bd = add(new THREE.BoxGeometry(1.0, 1.25, 0.06), [darkWood, darkWood, darkWood, darkWood, new THREE.MeshStandardMaterial({ map: btex, roughness: 0.9 }), darkWood], P.x - 2.6, 1.3, P.z0 - 0.6, -0.35);
+            bd.userData = { interactType: 'riverboard', label: '🏆 最大尾排行榜' }; clickableMeshes.push(bd);
+            [-0.38, 0.38].forEach(dx => add(vBox(0.06, 1.4, 0.06), darkWood, P.x - 2.6 + dx * Math.cos(0.35), 0.7, P.z0 - 0.6 - dx * Math.sin(0.35), -0.35));
+            colliders.push({ x: P.x - 2.6, z: P.z0 - 0.6, r: 0.5 });
+            MG_STALLS.river = { canvas: bc, tex: btex, boardKey: '' };
+            refreshGameBoard('river');
+            const anchor = new THREE.Object3D(); anchor.position.set(P.x, 3.2, P.z0 + 1); g.add(anchor);
+            register3DLabel(anchor, 0, '🎣 問心河畔', '#7dd3fc', () => moveCameraPreset('river'));
+            // ripple rings pool
+            const ringGeo = new THREE.RingGeometry(0.85, 1, 32).rotateX(-Math.PI / 2);
+            for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.renderOrder = 3; g.add(m); R.ripples.push({ m, t: 9 }); }
+            // a jumping fish now and then
+            R.jumper = new THREE.Mesh(riverFishGeo(), new THREE.MeshStandardMaterial({ color: 0x8a9a8a, roughness: 0.4, metalness: 0.3 })); R.jumper.visible = false; R.jumper.castShadow = true; g.add(R.jumper);
+            R.jumpAt = 4;
+            vMergeStatic(g);
+            R.player = makeFishingRig(g);
+            R.player.root.visible = false;
+        }
+
+        // a simple fish body for catches and jumpers (+z is the head)
+        function riverFishGeo() {
+            return vCachedGeo('river:fish', () => {
+                const body = new THREE.SphereGeometry(0.5, 14, 10); body.scale(0.32, 0.55, 1);
+                const tail = new THREE.ConeGeometry(0.28, 0.4, 4).rotateX(Math.PI / 2).scale(0.15, 1, 1).translate(0, 0, -0.62);
+                const fin = new THREE.ConeGeometry(0.12, 0.3, 3).scale(0.2, 1, 1).translate(0, 0.32, 0.05);
+                return vMergeGeos([body, tail, fin]);
+            });
+        }
+        // rod + line + float, owned by whoever fishes (the player or the old man)
+        function makeFishingRig(parent) {
+            const root = new THREE.Group(); parent.add(root);
+            const rodMat = new THREE.MeshStandardMaterial({ color: 0x2b2118, roughness: 0.35, metalness: 0.2 });
+            const segs = [];
+            let host = root;
+            const L = [0.9, 0.85, 0.8, 0.7];
+            L.forEach((len, i) => {   // jointed rod so it can bend
+                const r0 = 0.024 - i * 0.005, r1 = r0 - 0.005;
+                const sgm = new THREE.Group(); sgm.position.y = i === 0 ? 0 : L[i - 1]; host.add(sgm);
+                const m = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.004, r1), r0, len, 6).translate(0, len / 2, 0), rodMat); m.castShadow = true; sgm.add(m);
+                segs.push(sgm); host = sgm;
+            });
+            const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.32, 8).translate(0, 0.18, 0), new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 })); root.add(grip);
+            const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.6, roughness: 0.3 })); reel.position.set(0, 0.3, 0.06); root.add(reel);
+            const tip = new THREE.Object3D(); tip.position.y = L[3]; segs[3].add(tip);
+            const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 3), 3));
+            const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.75 })); line.frustumCulled = false; parent.add(line);
+            const float = new THREE.Group();
+            const ft = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4, emissive: 0x551111, emissiveIntensity: 0.3 }));
+            const fb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+            const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 4), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x665500, emissiveIntensity: 0.4 })); ant.position.y = 0.1;
+            float.add(ft, fb, ant); parent.add(float);
+            const fish = new THREE.Mesh(riverFishGeo(), new THREE.MeshStandardMaterial({ color: 0x9aa39a, roughness: 0.35, metalness: 0.3 })); fish.visible = false; fish.castShadow = true; parent.add(fish);
+            return { root, segs, tip, line, float, fish, bend: 0, floatPos: new THREE.Vector3(), cast: false };
+        }
+        const _rv = new THREE.Vector3(), _rv2 = new THREE.Vector3();
+        // pose the rod in the hands of a seated doll, bend it, and draw the line to the float
+        function poseFishingRig(rig, doll, aim, bend, slack, t) {
+            doll.updateMatrixWorld(true);
+            const ud = doll.userData;
+            const hand = (ud.rightArm ? ud.rightArm.localToWorld(_rv.set(0, -0.38, 0)) : doll.localToWorld(_rv.set(0.25, 0.8, 0.4)));
+            rig.root.parent.worldToLocal(hand);
+            rig.root.position.copy(hand);
+            rig.root.rotation.set(0, 0, 0);
+            rig.root.rotation.order = 'YXZ';
+            rig.root.rotation.y = doll.rotation.y;
+            rig.root.rotation.x = aim;
+            rig.segs.forEach((s, i) => { if (i) s.rotation.x = bend * (0.12 + i * 0.1); });
+            rig.root.updateMatrixWorld(true);
+            const tip = rig.tip.getWorldPosition(_rv2); rig.root.parent.worldToLocal(tip);
+            const arr = rig.line.geometry.attributes.position.array, n = arr.length / 3, end = rig.floatPos;
+            for (let i = 0; i < n; i++) {
+                const u = i / (n - 1), sag = Math.sin(u * Math.PI) * slack * (0.4 + tip.distanceTo(end) * 0.08);
+                arr[i * 3] = tip.x + (end.x - tip.x) * u; arr[i * 3 + 1] = tip.y + (end.y + 0.02 - tip.y) * u - sag; arr[i * 3 + 2] = tip.z + (end.z - tip.z) * u;
+            }
+            rig.line.geometry.attributes.position.needsUpdate = true;
+            rig.float.position.copy(end);
+            return (rig.tipPos || (rig.tipPos = new THREE.Vector3())).copy(tip);
+        }
+        function riverRipple(x, z, size = 1, life = 1.4) {
+            const R = RIVER, r = R.ripples.find(o => o.t >= o.life) || R.ripples.reduce((a, b) => (a.t > b.t ? a : b));
+            r.t = 0; r.life = life; r.size = size; r.m.position.set(x, R.y + 0.02, z); r.m.visible = true;
+        }
+
+        // ---------------------------------------------------------------- the fishing itself: 拋竿 → 等浮標 → 提竿 → 收線（看張力）→ 上鉤
+        const RIVER_FISH = [
+            { k: 'tilapia', name: '吳郭魚', e: '🐟', w: [300, 1500], len: [18, 40], rar: 1, p: 26, col: 0x6b7a6a, near: 1 },
+            { k: 'crucian', name: '鯽魚', e: '🐟', w: [150, 800], len: [12, 28], rar: 1, p: 20, col: 0x9a8f6a, near: 1 },
+            { k: 'zacco', name: '溪哥', e: '🐟', w: [30, 120], len: [8, 16], rar: 1, p: 18, col: 0xc9a0a8, near: 1.6 },
+            { k: 'kuhua', name: '苦花', e: '🐟', w: [80, 400], len: [12, 25], rar: 2, p: 10, col: 0x7b8f99 },
+            { k: 'shrimp', name: '泰國蝦', e: '🦐', w: [30, 150], len: [10, 22], rar: 2, p: 8, col: 0x5b6f86, shrimp: true, near: 1.4 },
+            { k: 'carp', name: '鯉魚', e: '🐟', w: [1200, 8000], len: [35, 75], rar: 2, p: 9, col: 0xb08a3c, far: 1.6 },
+            { k: 'catfish', name: '鯰魚', e: '🐟', w: [800, 6000], len: [35, 80], rar: 2, p: 6, col: 0x4a4a42, night: 3 },
+            { k: 'ayu', name: '香魚', e: '🐟', w: [80, 250], len: [15, 25], rar: 3, p: 4, col: 0xb7c0a0 },
+            { k: 'bighead', name: '大頭鰱', e: '🐟', w: [3000, 15000], len: [60, 110], rar: 3, p: 2.6, col: 0x8f9a9c, far: 2.2 },
+            { k: 'koi', name: '錦鯉', e: '🎏', w: [1500, 9000], len: [40, 80], rar: 4, p: 1.3, col: 0xf26b2a },
+            { k: 'salmon', name: '櫻花鉤吻鮭', e: '🌸', w: [150, 500], len: [20, 35], rar: 5, p: 0.5, col: 0xd9a0a8, protect: true },
+            { k: 'bottle', name: '寶特瓶', e: '🧴', junk: true, p: 4, col: 0xbfe3f0 },
+            { k: 'slipper', name: '藍白拖', e: '🩴', junk: true, p: 2.5, col: 0x2563eb }
+        ];
+        const RF = { active: false, spot: 0, phase: 'idle', hold: false, t: 0, power: 0, ten: 0, prog: 0, fish: null, msg: '', best: 0, dex: {} };
+        function riverDexLoad() { try { RF.dex = JSON.parse(localStorage.getItem('temple.riverDex') || '{}') || {}; } catch (e) { RF.dex = {}; } }
+        function riverDexSave() { try { localStorage.setItem('temple.riverDex', JSON.stringify(RF.dex)); } catch (e) {} }
+        function riverPickFish(dist, night) {
+            const list = RIVER_FISH.map(F => { let p = F.p; if (F.near) p *= dist < 0.45 ? F.near : 1 / F.near; if (F.far) p *= dist > 0.6 ? F.far : 1 / F.far; if (F.night && night) p *= F.night; return [F, p]; });
+            let r = Math.random() * list.reduce((a, [, p]) => a + p, 0);
+            for (const [F, p] of list) { if ((r -= p) <= 0) return F; }
+            return list[0][0];
+        }
+        function startRiverFishing(i) {
+            const sp = RIVER.spots[i]; if (!sp || !playerAvatarGroup) return;
+            if (state.towerFloor > 1 || state.upstairs) { showToast('先下樓、走到村子北邊的問心河畔再釣魚喔'); return; }
+            hideHoverLabel && hideHoverLabel();
+            if (!RF.loaded) { riverDexLoad(); RF.loaded = true; }
+            setPlayerPose('stand');
+            playerAvatarGroup.position.set(sp.x, sp.y + 0.12, sp.z);
+            playerAvatarGroup.rotation.y = 0;
+            const ud = playerAvatarGroup.userData;
+            if (ud.legs) ud.legs.forEach(l => { l.rotation.x = i === 0 ? -1.05 : -1.35; });
+            if (ud.incenseBundle) ud.incenseBundle.visible = false;
+            ud.leftArm.rotation.x = -0.95; ud.rightArm.rotation.x = -0.95;
+            state.seated = true;
+            Object.assign(RF, { active: true, spot: i, phase: 'idle', hold: false, t: 0, power: 0, ten: 0, prog: 0, fish: null, msg: '按住「拋竿」蓄力，放開就把浮標甩出去' });
+            document.getElementById('rfCard').classList.add('hidden');
+            RIVER.player.root.visible = true; RIVER.player.line.visible = false; RIVER.player.float.visible = false; RIVER.player.fish.visible = false;
+            camControl.desiredTarget.set(sp.x + 0.6, 0.8, sp.z + 3.2);
+            camControl.desiredSpherical.radius = window.innerWidth < 768 ? 13 : 10.5;
+            camControl.desiredSpherical.theta = Math.PI + 0.38;
+            camControl.desiredSpherical.phi = 1.17;
+            ['joystickZone', 'speedControl', 'poseControl'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('invisible'); });
+            document.getElementById('riverHud').classList.remove('hidden');
+            document.getElementById('rfPanel').classList.add('hidden');
+            riverHudUpdate(true);
+            emitAct('river');
+            showToast(`🎣 在「${sp.name}」坐下來了。按住「拋竿」蓄力、放開甩出去！`);
+        }
+        function stopRiverFishing(stood) {
+            if (!RF.active) return;
+            RF.active = false; RF.hold = false;
+            RIVER.player.root.visible = false; RIVER.player.line.visible = false; RIVER.player.float.visible = false; RIVER.player.fish.visible = false;
+            document.getElementById('riverHud').classList.add('hidden');
+            ['joystickZone', 'speedControl', 'poseControl'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('invisible'); });
+            if (!stood && playerAvatarGroup) {
+                const ud = playerAvatarGroup.userData;
+                if (ud.legs) ud.legs.forEach(l => { l.rotation.x = 0; });
+                ud.leftArm.rotation.x = 0; ud.rightArm.rotation.x = 0;
+                const sp = RIVER.spots[RF.spot];
+                playerAvatarGroup.position.set(sp.x, RF.spot === 0 ? RIVER.pier.y : 0, sp.z - 1.0);
+                state.seated = false;
+            }
+        }
+        function riverSay(msg) { RF.msg = msg; riverHudUpdate(); }
+        function riverPress(down) {
+            if (!RF.active) return;
+            RF.hold = down;
+            if (down) ensureAudioCtx && ensureAudioCtx();
+            const P = RF.phase;
+            if (down && (P === 'idle' || P === 'caught' || P === 'lost')) { RF.phase = 'charge'; RF.t = 0; RF.power = 0; RIVER.player.fish.visible = false; document.getElementById('rfCard').classList.add('hidden'); riverSay('蓄力中…放開就甩出去'); }
+            else if (!down && P === 'charge') riverCast();
+            else if (down && P === 'wait') {
+                if (RF.biting) riverHook();
+                else { riverReset(RF.nibble > 0 ? '🐟 太早提竿，魚被嚇跑了…再拋一次' : '收線了，什麼也沒有。再拋一次吧'); }
+            }
+        }
+        function riverCast() {
+            const sp = RIVER.spots[RF.spot], d = 3.2 + RF.power * 9 * sp.far;
+            RF.dist = RF.power;
+            RF.phase = 'fly'; RF.t = 0;
+            RF.from = RIVER.player.tipW ? RIVER.player.tipW.clone() : new THREE.Vector3(sp.x, 1.5, sp.z + 1);
+            RF.to = new THREE.Vector3(sp.x + (Math.random() - 0.5) * 1.6, RIVER.y, Math.min(RIVER.farZ - 2, Math.max(RIVER.bankZ + 1.6, sp.z + d)));
+            RIVER.player.line.visible = true; RIVER.player.float.visible = true;
+            try { tofuSizzle(0.15); } catch (e) {}
+            riverSay('咻——');
+        }
+        function riverReset(msg) {
+            RF.phase = 'lost'; RF.t = 0; RF.biting = false; RF.nibble = 0; RF.fish = null;
+            RIVER.player.line.visible = false; RIVER.player.float.visible = false;
+            riverSay(msg);
+        }
+        function riverHook() {
+            RF.biting = false;
+            const night = !!(state && state.nightMode);
+            const F = riverPickFish(RF.dist || 0.5, night);
+            const u = Math.pow(Math.random(), 1.8);   // most fish are on the small side
+            const w = F.junk ? 0 : Math.round(F.w[0] + (F.w[1] - F.w[0]) * u), len = F.junk ? 0 : Math.round(F.len[0] + (F.len[1] - F.len[0]) * Math.pow(u, 0.7));
+            RF.fish = { F, w, len, str: F.junk ? 0.12 : Math.min(1, Math.max(0.08, Math.log10(Math.max(30, w) / 60) / 2.4)) };
+            RF.phase = 'fight'; RF.t = 0; RF.ten = 0.25; RF.prog = 0.08; RF.run = 0; RF.runAt = 1 + Math.random() * 2; RF.slackT = 0;
+            riverRipple(RIVER.player.floatPos.x, RIVER.player.floatPos.z, 1.4, 1.0);
+            try { playTempleBellSound(880); } catch (e) {}
+            riverSay(F.junk ? '有東西！好像不太會掙扎…按住收線' : '中了！按住「收線」，張力太高就放開！');
+        }
+        function riverLand() {
+            const C = RF.fish, F = C.F;
+            RF.phase = 'caught'; RF.t = 0;
+            const d = RF.dex[F.k] || (RF.dex[F.k] = { n: 0, best: 0 });
+            d.n++;
+            let rec = false;
+            if (!F.junk && C.w > d.best) { d.best = C.w; rec = true; }
+            riverDexSave();
+            let note = '';
+            if (F.junk) note = '把河裡的垃圾撿起來了，河神感謝你 🙏';
+            else if (F.protect) note = '保育類！拍張照就輕輕放回河裡 🌸（不列入排行）';
+            else {
+                const prev = gameBest('river');
+                if (C.w > prev) { gameSaveBest('river', C.w); refreshGameBoard('river'); note = '🏆 刷新你的最大尾紀錄！'; if (prev > 0) emitAct('riverbest'); }
+                else note = rec ? `這是你釣過最大的${F.name}！` : `個人最大尾：${fmtFishW(prev)}`;
+            }
+            const fm = RIVER.player.fish; fm.visible = true; fm.material.color.setHex(F.col);
+            const s = F.junk ? 0.35 : Math.max(0.25, Math.min(1.3, C.len / 50));
+            fm.scale.set(s, s, s);
+            const card = document.getElementById('rfCard');
+            card.innerHTML = `<div class="flex items-center gap-3"><div class="text-4xl leading-none">${F.e}</div><div class="flex-1 min-w-0">
+                <div class="text-amber-200 font-bold text-base">${F.name} ${F.junk ? '' : '★'.repeat(F.rar)}</div>
+                <div class="text-stone-200 text-xs">${F.junk ? '河川垃圾' : `${C.len} 公分・${fmtFishW(C.w)}`}</div>
+                <div class="text-[11px] text-sky-200 mt-0.5">${note}</div></div></div>`;
+            card.classList.remove('hidden');
+            try { playTempleBellSound(rec || F.protect ? 1046 : 784); } catch (e) {}
+            riverSay('再按「拋竿」繼續釣');
+        }
+        function fmtFishW(g) { return g >= 1000 ? (g / 1000).toFixed(2) + ' 公斤' : g + ' 公克'; }
+        function updateRiver(t, dt) {
+            const R = RIVER; if (!R.group) return;
+            // water drift, ripples, ducks, the odd jumping fish
+            if (R.nrm) { R.nrm.offset.x = t * 0.012; R.nrm.offset.y = -t * 0.02; }
+            R.ripples.forEach(r => { if (!r.m.visible) return; r.t += dt; const u = r.t / r.life; if (u >= 1) { r.m.visible = false; return; } const s = (0.15 + u * 1.1) * r.size; r.m.scale.set(s, 1, s); r.m.material.opacity = (1 - u) * 0.55; });
+            const near = camera && camera.position.z > 110;
+            if (!near) return;
+            R.ducks.forEach(o => { const a = t * o.sp + o.ph; o.d.position.set(o.cx + Math.cos(a) * o.r, R.y + 0.05 + Math.sin(t * 2 + o.ph) * 0.01, o.cz + Math.sin(a) * o.r * 0.5); o.d.rotation.y = Math.atan2(-Math.sin(a) * o.r, Math.cos(a) * o.r * 0.5); if (Math.random() < dt * 0.15) riverRipple(o.d.position.x, o.d.position.z, 0.4, 1.2); });
+            R.jumpAt -= dt;
+            const J = R.jumper;
+            if (R.jumpAt <= 0 && !J.visible) { J.visible = true; J.userData = { t: 0, x: -40 + Math.random() * 90, z: R.bankZ + 3 + Math.random() * 10, dir: Math.random() < 0.5 ? 1 : -1 }; riverRipple(J.userData.x, J.userData.z, 0.8, 1.2); J.scale.setScalar(0.5 + Math.random() * 0.4); }
+            if (J.visible) {
+                const u = (J.userData.t += dt) / 0.9;
+                J.position.set(J.userData.x + J.userData.dir * u * 1.4, R.y + Math.sin(Math.min(1, u) * Math.PI) * 0.9 - 0.1, J.userData.z);
+                J.rotation.set(-(u - 0.5) * 2.2 * J.userData.dir, J.userData.dir * Math.PI / 2, 0); J.rotation.order = 'YXZ'; J.rotation.x = (u - 0.5) * 2.2;
+                if (u >= 1) { J.visible = false; riverRipple(J.position.x, J.position.z, 1, 1.4); R.jumpAt = 5 + Math.random() * 9; }
+            }
+            // the old man's float bobs and he pulls one in every so often
+            if (R.oldman) {
+                const om = R.oldman, rig = om.rig;
+                om.t = (om.t || 0) + dt;
+                const cyc = om.t % 26, bite = cyc > 22 && cyc < 23.2;
+                rig.floatPos.set(-45.6, R.y + (bite ? -0.08 : Math.sin(t * 2.2) * 0.012), R.bankZ + 6.5 + (cyc > 23.2 ? -(cyc - 23.2) * 2 : 0));
+                const reel = cyc > 23.2;
+                rig.float.visible = rig.line.visible = cyc < 25.4;
+                poseFishingRig(rig, om.v, reel ? 0.55 : 1.0, reel ? 0.6 : 0.06, reel ? 0 : 1, t);
+                if (Math.abs(cyc - 22) < dt) riverRipple(rig.floatPos.x, rig.floatPos.z, 0.6, 1);
+            }
+            if (!RF.active) return;
+            // player stood up (joystick) → stop
+            if (!state.seated) { stopRiverFishing(true); return; }
+            const rig = R.player, sp = R.spots[RF.spot];
+            RF.t += dt;
+            let aim = 1.0, bend = 0.06, slack = 1;
+            if (RF.phase === 'charge') {
+                RF.power = 0.5 - 0.5 * Math.cos(RF.t * 2.6);
+                aim = 1.0 - RF.power * 1.5; bend = -RF.power * 0.25; slack = 0;
+                rig.floatPos.copy(rig.tipW || _rv.set(sp.x, 1.5, sp.z + 1)).y -= 0.3;
+                rig.line.visible = false; rig.float.visible = false;
+            } else if (RF.phase === 'fly') {
+                const u = Math.min(1, RF.t / 0.8);
+                aim = 1.0 + 0.2 * Math.max(0, 1 - RF.t / 0.4);
+                rig.floatPos.lerpVectors(RF.from, RF.to, u); rig.floatPos.y += Math.sin(u * Math.PI) * (1.5 + RF.power * 2.5);
+                slack = 0.2;
+                if (u >= 1) { RF.phase = 'wait'; RF.t = 0; RF.biteAt = 3 + Math.random() * 6; RF.nibbles = Array.from({ length: Math.random() * 3 | 0 }, () => 1 + Math.random() * (RF.biteAt - 1.4)); RF.nibble = 0; RF.biting = false; riverRipple(RF.to.x, RF.to.z, 1, 1.3); riverSay('等待浮標動靜…看到浮標「沉下去」再提竿！'); }
+            } else if (RF.phase === 'wait') {
+                const fp = rig.floatPos; fp.copy(RF.to);
+                RF.nibble = Math.max(0, RF.nibble - dt);
+                RF.nibbles.forEach((nt, k) => { if (nt > 0 && RF.t >= nt) { RF.nibbles[k] = -1; RF.nibble = 0.35; riverRipple(fp.x, fp.z, 0.35, 0.7); } });
+                const win = 1.0;
+                if (!RF.biting && RF.t >= RF.biteAt) { RF.biting = true; RF.biteT = 0; riverRipple(fp.x, fp.z, 0.9, 0.9); riverSay('❗ 浮標沉下去了！快提竿！'); try { playTempleBellSound(1318); } catch (e) {} }
+                if (RF.biting) { RF.biteT += dt; fp.y = R.y - 0.12 - Math.sin(RF.biteT * 18) * 0.03; if (RF.biteT > win) { RF.biting = false; riverReset('😮 魚把餌吃掉跑了…提竿要快一點'); } }
+                else fp.y = R.y + Math.sin(t * 2.4) * 0.012 - (RF.nibble > 0 ? Math.sin(RF.nibble * 18) * 0.04 + 0.03 : 0);
+                slack = 0.9;
+            } else if (RF.phase === 'fight') {
+                const C = RF.fish, fp = rig.floatPos;
+                RF.runAt -= dt;
+                if (RF.run <= 0 && RF.runAt <= 0 && !C.F.junk) { RF.run = 0.7 + C.str * 0.9; RF.runAt = 2.5 + Math.random() * (4 - C.str * 1.5); riverSay('⚠️ 魚在衝刺！先放開讓牠跑！'); }
+                const running = RF.run > 0;
+                if (running) RF.run -= dt;
+                if (RF.hold) {
+                    RF.ten += dt * (0.18 + C.str * 0.3 + (running ? 0.6 + C.str * 0.5 : 0));
+                    RF.prog += dt * (running ? -0.01 : 0.25 - C.str * 0.12);
+                } else {
+                    RF.ten -= dt * (running ? 0.35 : 0.75);
+                    RF.prog -= dt * (running ? 0.04 + C.str * 0.04 : 0.01);
+                }
+                RF.ten = Math.max(0, RF.ten); RF.prog = Math.max(0, RF.prog);
+                if (!running && RF.msg.startsWith('⚠️')) riverSay('穩住，按住收線');
+                if (RF.ten < 0.06 && RF.t > 1.2) RF.slackT += dt; else RF.slackT = 0;
+                if (RF.ten >= 1) { riverReset(`💥 線斷了！${C.F.junk ? '' : '那條魚好像很大…'}`); try { playTempleBellSound(330); } catch (e) {} }
+                else if (RF.slackT > 2.4 || (RF.prog <= 0 && RF.t > 1.5)) riverReset('🐟 線太鬆，魚脫鉤跑了…');
+                else if (RF.prog >= 1) riverLand();
+                // the float is pulled toward you, zig-zagging with the fish
+                const base = new THREE.Vector3(sp.x, R.y, sp.z + 0.6);
+                fp.lerpVectors(RF.to, base, Math.min(1, RF.prog) * 0.92);
+                fp.x += Math.sin(t * (running ? 7 : 3)) * (0.3 + C.str * 0.7) * (1 - RF.prog);
+                fp.y = R.y - 0.05;
+                if (Math.random() < dt * (running ? 8 : 2)) riverRipple(fp.x, fp.z, 0.4 + C.str * 0.5, 0.7);
+                aim = RF.hold ? 0.55 : 0.8; bend = 0.25 + RF.ten * 0.8; slack = 0;
+            } else if (RF.phase === 'caught') {
+                aim = 0.3; bend = 0.3; slack = 0;
+                const tip = rig.tipW ? rig.tipW.clone() : null;
+                if (tip) { rig.floatPos.copy(tip).y -= 0.55; rig.fish.position.copy(tip); rig.fish.position.y -= 0.75 + rig.fish.scale.y * 0.3; rig.fish.rotation.set(Math.PI / 2, RF.t * 1.5, Math.sin(RF.t * 9) * 0.3 * Math.max(0, 1 - RF.t / 3)); }
+            } else if (RF.phase === 'lost') {
+                aim = 1.0; slack = 0;
+            }
+            rig.tipW = poseFishingRig(rig, playerAvatarGroup, aim, bend, slack, t);
+            if (RF.phase === 'charge' || RF.phase === 'fight') riverHudUpdate();
+        }
+        function riverHudUpdate(full) {
+            const P = RF.phase, btn = document.getElementById('rfBtn');
+            const label = P === 'charge' ? '放開甩竿' : P === 'fly' ? '…' : P === 'wait' ? '⬆ 提竿' : P === 'fight' ? (RF.hold ? '收線中…' : '按住收線') : '🎣 按住拋竿';
+            if (btn.textContent !== label) btn.textContent = label;
+            btn.className = 'w-full py-3 rounded-xl text-base font-black tracking-wider select-none touch-none ' + (P === 'wait' && RF.biting ? 'bg-red-600 text-white animate-pulse' : P === 'fight' ? 'bg-emerald-600 text-white' : 'btn-warm-gold');
+            document.getElementById('rfMsg').textContent = RF.msg || '';
+            const bars = document.getElementById('rfBars');
+            bars.classList.toggle('hidden', !(P === 'charge' || P === 'fight'));
+            document.getElementById('rfTenWrap').classList.toggle('hidden', P !== 'fight');
+            document.getElementById('rfProgLabel').textContent = P === 'charge' ? '力道' : '收線進度';
+            document.getElementById('rfProg').style.width = (P === 'charge' ? RF.power : Math.min(1, RF.prog)) * 100 + '%';
+            const ten = document.getElementById('rfTen');
+            ten.style.width = Math.min(1, RF.ten) * 100 + '%';
+            ten.style.background = RF.ten > 0.8 ? '#ef4444' : RF.ten > 0.55 ? '#f59e0b' : '#22c55e';
+        }
+        function riverShowPanel(which) {
+            const el = document.getElementById('rfPanel');
+            if (!el.classList.contains('hidden') && el.dataset.which === which) { el.classList.add('hidden'); return; }
+            el.dataset.which = which; el.classList.remove('hidden');
+            if (!RF.loaded) { riverDexLoad(); RF.loaded = true; }
+            if (which === 'dex') {
+                const got = RIVER_FISH.filter(F => RF.dex[F.k]).length;
+                el.innerHTML = `<div class="text-amber-200 text-xs font-bold mb-1">🧺 我的魚簍・圖鑑 ${got}/${RIVER_FISH.length}</div><div class="grid grid-cols-2 gap-1">` + RIVER_FISH.map(F => { const d = RF.dex[F.k]; return d ? `<div class="bg-black/30 rounded-lg px-2 py-1 text-[11px] text-stone-100">${F.e} ${F.name} ×${d.n}${d.best ? `<div class="text-[10px] text-sky-200">最大 ${fmtFishW(d.best)}</div>` : ''}</div>` : `<div class="bg-black/20 rounded-lg px-2 py-1 text-[11px] text-stone-500">？？？ ${'★'.repeat(F.rar || 1)}</div>`; }).join('') + '</div>';
+            } else {
+                const list = gameLeaders('river');
+                el.innerHTML = `<div class="text-amber-200 text-xs font-bold mb-1">🏆 最大尾排行榜（單尾最重）</div>` + (list.length ? list.slice(0, 10).map((r, i) => `<div class="flex justify-between text-[12px] py-0.5 ${r.mine ? 'text-amber-300 font-bold' : 'text-stone-200'}"><span>${i + 1}. ${escapeHtmlLite(r.name)}</span><span>${fmtFishW(r.score)}</span></div>`).join('') : '<div class="text-[12px] text-stone-300">還沒有人上榜，來當第一個！</div>') + `<div class="text-[10px] text-stone-400 mt-1">${NET.db ? '排行榜所有香客都看得到。' : '目前未連線，紀錄只存在這台裝置。'}</div>`;
+            }
+        }
+        function bindRiverHud() {
+            const btn = document.getElementById('rfBtn'); if (!btn || btn.dataset.bound) return;
+            btn.dataset.bound = '1';
+            btn.addEventListener('pointerdown', e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (err) {} riverPress(true); riverHudUpdate(); });
+            ['pointerup', 'pointercancel'].forEach(ev => btn.addEventListener(ev, e => { riverPress(false); riverHudUpdate(); }));
+            window.addEventListener('keydown', e => { if (RF.active && e.code === 'Space' && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) { e.preventDefault(); riverPress(true); riverHudUpdate(); } }, true);
+            window.addEventListener('keyup', e => { if (RF.active && e.code === 'Space') { e.preventDefault(); riverPress(false); riverHudUpdate(); } }, true);
         }
 
         // ---------------------------------------------------------------- shared game modal
@@ -21461,7 +22101,7 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             ['偏殿', ['tudigong', 'light', 'lampwall_gm', 'lampwall_ts', 'side_left', 'side_right', 'side_wing_left', 'side_wing_right', 'tigercave', 'side_dizang']],
             ['後殿', ['rearhall', 'guandi', 'tianshi', 'xuantian', 'yuhuang', 'sanqing']],
             ['廟埕', ['gate', 'belltower', 'drumtower', 'futian', 'jinlu', 'shoujing', 'fivecamp', 'shitou', 'wishtree', 'puppet', 'longquan', 'village', 'guanyinpond', 'grounds']],
-            ['活動', ['shengdan', 'myhome', 'tofu', 'mg_fish', 'mg_balloon', 'mg_ring', 'fortune', 'xiaoren', 'miaozhu', 'zhaitang', 'yufo', 'cat', 'monk', 'fireworks', 'festival']]
+            ['活動', ['shengdan', 'myhome', 'tofu', 'mg_fish', 'mg_balloon', 'mg_ring', 'river', 'fortune', 'xiaoren', 'miaozhu', 'zhaitang', 'yufo', 'cat', 'monk', 'fireworks', 'festival']]
         ];
         let camGroupActive = 0;
         function showCamGroup(i) {
@@ -21527,6 +22167,7 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             presets.wishtree = { r: 13, theta: -0.95, phi: 1.12, tx: WISHTREE.x - 2, ty: 2.0, tz: WISHTREE.z + 0.5 };
             if (TIGER_CAVE.cam) presets.tigercave = TIGER_CAVE.cam;
             Object.entries(MG_INFO).forEach(([k, I]) => { presets['mg_' + k] = { r: 7, theta: I.pos.rot + 0.35, phi: 1.22, tx: I.pos.x, ty: 1.3, tz: I.pos.z }; });
+            presets.river = { r: 22, theta: Math.PI + 0.55, phi: 1.22, tx: RIVER.pier.x - 3, ty: 0.6, tz: RIVER.bankZ + 2 };
             presets.tofu = { r: 7.5, theta: TOFU_POS.rot + 0.45, phi: 1.22, tx: TOFU_POS.x, ty: 1.3, tz: TOFU_POS.z };
             presets.village = { r: 72, theta: 0.35, phi: 0.95, tx: VILLAGE.axisX, ty: 0, tz: VILLAGE.crossZ };
             { const mh = myHome(), pl = mh && VILLAGE.plots[mh.p]; presets.myhome = pl ? { r: 15, theta: pl.rot + 0.4, phi: 1.2, tx: pl.x, ty: 1.4, tz: pl.z } : presets.village; }
@@ -21714,6 +22355,8 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             else if (type === 'shengdan') shengdanBow(ud);
             else if (type === 'tofu') openTofuGame();
             else if (type === 'minigame') openMiniGame(ud.game);
+            else if (type === 'riverfish') startRiverFishing(ud.spot);
+            else if (type === 'riverboard') { moveCameraPreset('river'); showToast('🏆 最大尾排行榜：坐到釣魚台、柳樹下或大石頭上就能開始釣魚'); }
             else if (type === 'jiao') jiaoInteract();
             else if (type === 'xiaoren') openXiaorenModal();
             else if (type && type.startsWith('miaozhu')) miaozhuInteract(type, ud);
@@ -21851,12 +22494,15 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
                 // the front wall can only be crossed through the 山門 opening; beyond it lies 問心村
                 const inGate = x => Math.abs(x - GROUNDS.axisX) < 4.0;
                 let nx, nz;
-                if (pos.z <= GROUNDS.maxZ - 0.3) {
+                if (pos.z > VILLAGE.z1 - 0.3) {
+                    [nx, nz] = riverClamp(pos, pos.x + dx, pos.z + dz);
+                } else if (pos.z <= GROUNDS.maxZ - 0.3) {
                     nx = Math.max(GROUNDS.minX + 1.0, Math.min(GROUNDS.maxX - 1.0, pos.x + dx));
                     nz = Math.max(GROUNDS.minZ + 2.0, Math.min(inGate(nx) && inGate(pos.x) ? VILLAGE.z1 - 1 : GROUNDS.maxZ - 1.0, pos.z + dz));
                 } else {
                     nx = Math.max(VILLAGE.x0, Math.min(VILLAGE.x1, pos.x + dx));
-                    nz = Math.min(VILLAGE.z1 - 1, Math.max(inGate(nx) && inGate(pos.x) ? GROUNDS.minZ + 2.0 : GROUNDS.maxZ + 0.7, pos.z + dz));
+                    const toRiver = Math.abs(nx - VILLAGE.axisX) < RIVER.gate - 0.4 && Math.abs(pos.x - VILLAGE.axisX) < RIVER.gate - 0.4;
+                    nz = Math.min(toRiver ? VILLAGE.z1 + 1 : VILLAGE.z1 - 1, Math.max(inGate(nx) && inGate(pos.x) ? GROUNDS.minZ + 2.0 : GROUNDS.maxZ + 0.7, pos.z + dz));
                 }
                 if (!inMainHall(nx, nz)) { pos.x = nx; pos.z = nz; }
                 else if (!inMainHall(nx, pos.z)) pos.x = nx;
@@ -21867,7 +22513,7 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
                 const jlx = pos.x - JINLU_POS.x, jlz = pos.z - JINLU_POS.z, jc = Math.cos(JINLU_POS.rot), jsn = Math.sin(JINLU_POS.rot);
                 const onPad = Math.abs(jlx * jc - jlz * jsn) < JINLU_DIM.padHalf && Math.abs(jlx * jsn + jlz * jc) < JINLU_DIM.padHalf;
                 const onRear = Math.abs(pos.x - REAR.x) < 15 && Math.abs(pos.z - REAR.z) < 9;
-                const floorY = inHallX && pos.z < 2.4 ? 0.46 : (inHallX && pos.z < 3.1 ? 0.22 : (onPad ? 0.14 : (isOnSideHallFloor(pos) ? SIDE_HALL_FLOOR : (onRear ? REAR.base : 0))));
+                const floorY = onRiverPier(pos.x, pos.z) ? RIVER.pier.y : pos.z > VILLAGE.z1 ? 0 : inHallX && pos.z < 2.4 ? 0.46 : (inHallX && pos.z < 3.1 ? 0.22 : (onPad ? 0.14 : (isOnSideHallFloor(pos) ? SIDE_HALL_FLOOR : (onRear ? REAR.base : 0))));
                 pos.y += (floorY - pos.y) * (1 - Math.exp(-dt * 18));
                 // Camera glides along behind the walker
                 const kf = 1 - Math.exp(-dt * 2.5);
@@ -22167,6 +22813,7 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             updateLongquanDrink(performance.now());
             updateVillage(t, dt);
             updateGameStalls(t);
+            updateRiver(t, dt);
             updateJiao(performance.now());
             if (!MONK.mesh && DAXIONG.lotus.length && typeof towerAnim !== 'undefined') buildResidentMonk();
             updateResidentMonk(t, dt);
