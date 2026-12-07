@@ -194,6 +194,7 @@
             <button onclick="moveCameraPreset('mg_balloon')" id="camBtn-mg_balloon" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🎯 射氣球</button>
             <button onclick="moveCameraPreset('mg_ring')" id="camBtn-mg_ring" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">⭕ 套圈圈</button>
             <button onclick="moveCameraPreset('river')" id="camBtn-river" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🎣 河畔釣魚</button>
+            <button onclick="moveCameraPreset('shuideng')" id="camBtn-shuideng" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🪷 水燈亭</button>
             <button onclick="goMyHome()" id="camBtn-myhome" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🏠 我的家</button>
             <button onclick="moveCameraPreset('zhaitang')" id="camBtn-zhaitang" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🍚 齋堂</button>
             <button onclick="moveCameraPreset('yufo')" id="camBtn-yufo" class="cam-pill px-2.5 py-1 rounded-full text-[11px] font-semibold palace-pill text-stone-200 hover:text-amber-200">🪷 浴佛檯</button>
@@ -654,6 +655,24 @@
         </div>
         <button id="rfBtn" class="w-full py-3 rounded-xl text-base font-black tracking-wider select-none touch-none btn-warm-gold">🎣 按住拋竿</button>
         <div class="text-[10px] text-stone-400 mt-1 text-center">電腦也可以按住空白鍵</div>
+    </div>
+
+    <!-- 水燈亭：選水燈、寫心願、放進河裡 -->
+    <div id="wlModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="xinxiang-modal max-w-md w-full p-5 relative max-h-[92vh] overflow-y-auto">
+            <button onclick="closeWaterLanternModal()" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-amber-200 text-xs font-bold">✕</button>
+            <h3 class="text-lg font-bold text-amber-300 tracking-wider mb-1">🪷 水燈亭・放水燈</h3>
+            <p class="text-xs text-stone-300 mb-3">水燈在河面上為眾生照路，也把祈願送向遠方。選一盞水燈、寫下想說的話，阿婆會幫你點上燭火，從亭前石階輕輕放進河裡。</p>
+            <div class="text-[11px] text-amber-200 mb-1">選一盞水燈</div>
+            <div id="wlStyles" class="flex gap-2 mb-3"></div>
+            <div class="text-[11px] text-amber-200 mb-1">這盞燈是為了</div>
+            <div id="wlPurpose" class="flex flex-wrap gap-1.5 mb-3"></div>
+            <label class="block text-[11px] text-amber-200 mb-1">寫在燈籤上的字（最多 8 字，可不填）
+                <input id="wlText" maxlength="8" placeholder="闔家平安" class="mt-1 w-full px-3 py-2 bg-black/50 border border-amber-300/40 rounded-lg text-sm text-white">
+            </label>
+            <button onclick="releaseWaterLantern()" class="w-full mt-3 py-2.5 btn-warm-gold text-sm">🕯️ 隨喜香油・點燈放水燈</button>
+            <div id="wlCount" class="text-[10px] text-stone-400 mt-1.5 text-center"></div>
+        </div>
     </div>
 
     <!-- 神明聖誕 -->
@@ -12187,7 +12206,7 @@
         const NET_ACT_TEXT = {
             bell: '敲響了祈福鐘 🔔', drum: '擊響了鼓樓大鼓 🥁', fireworks: '施放了煙火 🎆', firecracker: '點燃了鞭炮 🧨',
             incense: '插香參拜 🙏', bow: '合掌參拜 🙏', kowtow: '行三跪九叩大禮 🙇', meditate: '盤腿打坐 🪷', chant: '念經持咒 📖',
-            futian: '在福田池投幣許願 🪙', fortune: '在算命館問事 🔮', xiaoren: '在打小人區化解是非 👡', lantern: '點亮了一盞光明燈 🏮', jinlu: '在金爐補財庫 🔥', koi: '在觀音蓮池餵錦鯉 🐟', tigercave: '在黑虎將軍洞參拜 🐯', yufo: '在浴佛檯灌沐太子像 🪷', longquan: '在龍泉裝了一瓶龍泉水 🐉', lqdrink: '喝了一口龍泉水 🥤', vhome: '在問心村蓋好了自己的家 🏡', vdecor: '把自己的家布置得更漂亮了 🪴', vmsg: '在鄰居的信箱留了言 📮', shengdan: '獻上壽桃為神明祝壽 🍑', tofu: '在問心夜市炸臭豆腐 🍢', tofubest: '炸臭豆腐刷新了最高分 🏆', mg_fish: '在夜市撈金魚 🐟', mg_balloon: '在夜市射氣球 🎯', mg_ring: '在夜市套圈圈 ⭕', mgbest: '在夜市小遊戲刷新了最高分 🏆', river: '在問心河畔釣魚 🎣', riverbest: '在河畔釣到大尾的，刷新最大尾紀錄 🏆', jiao: '在大殿擲筊請示 🌙', chant: '隨法師早晚課共修 🙏', wish: '在許願樹掛上許願牌 🌳', yuelaoshi: '摸了月老石繫紅線 💞', zhai: '在齋堂用齋 🍚'
+            futian: '在福田池投幣許願 🪙', fortune: '在算命館問事 🔮', xiaoren: '在打小人區化解是非 👡', lantern: '點亮了一盞光明燈 🏮', jinlu: '在金爐補財庫 🔥', koi: '在觀音蓮池餵錦鯉 🐟', tigercave: '在黑虎將軍洞參拜 🐯', yufo: '在浴佛檯灌沐太子像 🪷', longquan: '在龍泉裝了一瓶龍泉水 🐉', lqdrink: '喝了一口龍泉水 🥤', vhome: '在問心村蓋好了自己的家 🏡', vdecor: '把自己的家布置得更漂亮了 🪴', vmsg: '在鄰居的信箱留了言 📮', shengdan: '獻上壽桃為神明祝壽 🍑', tofu: '在問心夜市炸臭豆腐 🍢', tofubest: '炸臭豆腐刷新了最高分 🏆', mg_fish: '在夜市撈金魚 🐟', mg_balloon: '在夜市射氣球 🎯', mg_ring: '在夜市套圈圈 ⭕', mgbest: '在夜市小遊戲刷新了最高分 🏆', river: '在問心河畔釣魚 🎣', waterlantern: '在水燈亭放了一盞水燈 🪷', riverbest: '在河畔釣到大尾的，刷新最大尾紀錄 🏆', jiao: '在大殿擲筊請示 🌙', chant: '隨法師早晚課共修 🙏', wish: '在許願樹掛上許願牌 🌳', yuelaoshi: '摸了月老石繫紅線 💞', zhai: '在齋堂用齋 🍚'
         };
         function onNetAct(msg) {
             if (!msg || msg.sameTab || msg.kind !== 'viewer') return;
@@ -12212,6 +12231,7 @@
                 if (kind === 'bell') strikeTowerBell(name);
                 else if (kind === 'drum') beatTowerDrum(name);
                 else if ((kind === 'fireworks' || kind === 'firecracker') && ['single', 'salvo', 'grand', 'firecracker'].includes(d.mode)) fireShow(d.mode, name);
+                else if (kind === 'waterlantern') { try { spawnWaterLantern(d.mode, '', false); } catch (e) {} netToast(`🌐「${name}」${NET_ACT_TEXT[kind]}`); }
                 else netToast(`🌐「${name}」${NET_ACT_TEXT[kind]}`);
             } finally { NET.replaying = false; }
         }
@@ -14485,7 +14505,7 @@
             buildTofuStall();
             Object.keys(MG_INFO).forEach(buildGameStall);
             try { buildNightMarketLane(); } catch (err) { console.warn('night market', err); }
-            try { buildRiverside(goldMat); bindRiverHud(); } catch (err) { console.warn('riverside', err); }
+            try { buildRiverside(goldMat); bindRiverHud(); buildWaterLanternPavilion(goldMat); } catch (err) { console.warn('riverside', err); }
             try { buildShengdan(); } catch (err) { console.warn('shengdan', err); }
             refreshLqChip();
             RESERVE_PLOTS.filter(pl => pl.key !== 'right').forEach(buildReservePlot);   // the right plot now holds the 龍泉 rockery   // the left plot now holds the 地藏殿
@@ -18690,7 +18710,10 @@
             const back = inGate(nx) && inGate(pos.x) ? VILLAGE.z1 - 3 : VILLAGE.z1 + 0.7;
             const P = RIVER.pier, pw = P.hw - 0.2, inPierX = x => Math.abs(x - P.x) < pw;
             let front = RIVER.bankZ - 0.45;
-            if (pos.z > RIVER.bankZ - 0.5 && inPierX(pos.x)) { nx = Math.max(P.x - pw + 0.01, Math.min(P.x + pw - 0.01, nx)); front = P.z1 - 0.35; }   // out on the pier: the rails/edges keep you on the boards
+            const WLd = WL.land, inLandX = x => Math.abs(x - WLd.x) < WLd.hw - 0.2;
+            if (pos.z > RIVER.bankZ - 0.5 && inLandX(pos.x)) { nx = Math.max(WLd.x - WLd.hw + 0.21, Math.min(WLd.x + WLd.hw - 0.21, nx)); front = WLd.z1 - 0.3; }   // on the 水燈 landing steps
+            else if (inLandX(nx) && inLandX(pos.x)) front = WLd.z1 - 0.3;
+            else if (pos.z > RIVER.bankZ - 0.5 && inPierX(pos.x)) { nx = Math.max(P.x - pw + 0.01, Math.min(P.x + pw - 0.01, nx)); front = P.z1 - 0.35; }   // out on the pier: the rails/edges keep you on the boards
             else if (inPierX(nx) && inPierX(pos.x)) front = P.z1 - 0.35;
             return [nx, Math.max(back, Math.min(front, nz))];
         }
@@ -18807,7 +18830,7 @@
             const reedGeo = new THREE.ConeGeometry(0.025, 1.6, 3).translate(0, 0.8, 0), reedMat = new THREE.MeshStandardMaterial({ color: 0x7d9a4a, roughness: 0.85 });
             const reeds = [];
             const clump = (cx, cz, n) => { for (let k = 0; k < n; k++) reeds.push([cx + (rr() - 0.5) * 1.4, cz + (rr() - 0.5) * 0.9, 0.6 + rr() * 0.7, (rr() - 0.5) * 0.5, (rr() - 0.5) * 0.5]); };
-            for (let x = -110; x < 110; x += 4 + rr() * 7) { if (Math.abs(x - R.pier.x) < 4 || R.spots.some(s => Math.abs(s.x - x) < 3.5)) continue; clump(x, R.bankZ + 0.9, 9 + (rr() * 8 | 0)); }
+            for (let x = -110; x < 110; x += 4 + rr() * 7) { if (Math.abs(x - R.pier.x) < 4 || Math.abs(x - WL.land.x) < 3.2 || R.spots.some(s => Math.abs(s.x - x) < 3.5)) continue; clump(x, R.bankZ + 0.9, 9 + (rr() * 8 | 0)); }
             for (let x = -110; x < 110; x += 3 + rr() * 6) clump(x, R.farZ - 0.9, 10 + (rr() * 8 | 0));
             const reedIM = new THREE.InstancedMesh(reedGeo, reedMat, reeds.length);
             const catIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 0.9 }), Math.ceil(reeds.length / 4));
@@ -18821,7 +18844,7 @@
             R.reeds = reedIM;
             // lily pads with a few pink flowers in the slow water by the near bank
             const padGeo = new THREE.CircleGeometry(0.35, 14, 0.3, Math.PI * 2 - 0.3).rotateX(-Math.PI / 2), padMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.6, side: THREE.DoubleSide });
-            const pads = []; for (let k = 0; k < 60; k++) { const x = -60 + rr() * 50 + (k % 2 ? 70 : 0), z = R.bankZ + 1.6 + rr() * 2.5; if (Math.abs(x - R.pier.x) > 3) pads.push([x, z, 0.6 + rr() * 0.7]); }
+            const pads = []; for (let k = 0; k < 60; k++) { const x = -60 + rr() * 50 + (k % 2 ? 70 : 0), z = R.bankZ + 1.6 + rr() * 2.5; if (Math.abs(x - R.pier.x) > 3 && Math.abs(x - WL.land.x) > 3) pads.push([x, z, 0.6 + rr() * 0.7]); }
             const padIM = new THREE.InstancedMesh(padGeo, padMat, pads.length);
             pads.forEach(([x, z, s], i) => { d0.position.set(x, R.y + 0.015, z); d0.rotation.set(0, rr() * 6.28, 0); d0.scale.set(s, 1, s); d0.updateMatrix(); padIM.setMatrixAt(i, d0.matrix); });
             g.add(padIM);
@@ -18879,7 +18902,7 @@
             });
             // willows on the near bank, more trees across the river
             const WG = riverWillowGeos();
-            const willows = [[-21.2, R.bankZ - 1.7, 2.2], [-38, R.bankZ - 2.2, 1.6], [-8, R.bankZ - 2.4, 0.8], [22, R.bankZ - 2.6, -2.0], [44, R.bankZ - 2.3, 2.6], [58, R.bankZ - 2.6, 1.2]];
+            const willows = [[-21.2, R.bankZ - 1.7, 2.2], [-38, R.bankZ - 2.2, 1.6], [-8, R.bankZ - 2.4, 0.8], [29.5, R.bankZ - 2.6, -2.0], [44, R.bankZ - 2.3, 2.6], [58, R.bankZ - 2.6, 1.2]];
             const wb = new THREE.InstancedMesh(WG.bark, K.bark, willows.length), wl = new THREE.InstancedMesh(WG.leaf, new THREE.MeshStandardMaterial({ color: 0x6f9a3e, vertexColors: true, side: THREE.DoubleSide, roughness: 0.75 }), willows.length), wc = new THREE.InstancedMesh(WG.crown, K.leaf, willows.length);
             willows.forEach(([x, z, ry], i) => { d0.position.set(x, 0, z); d0.rotation.set(0, ry, 0); const s = 1.05 + (i % 3) * 0.12; d0.scale.set(s, s, s); d0.updateMatrix(); [wb, wl, wc].forEach(m => m.setMatrixAt(i, d0.matrix)); colliders.push({ x, z, r: 0.4 }); });
             [wb, wl, wc].forEach(m => { m.castShadow = m.receiveShadow = true; g.add(m); });
@@ -19167,6 +19190,7 @@
             // water drift, ripples, ducks, the odd jumping fish
             if (R.nrm) { R.nrm.offset.x = t * 0.012; R.nrm.offset.y = -t * 0.02; }
             R.ripples.forEach(r => { if (!r.m.visible) return; r.t += dt; const u = r.t / r.life; if (u >= 1) { r.m.visible = false; return; } const s = (0.15 + u * 1.1) * r.size; r.m.scale.set(s, 1, s); r.m.material.opacity = (1 - u) * 0.55; });
+            updateWaterLanterns(t, dt);
             const near = camera && camera.position.z > 110;
             if (!near) return;
             R.ducks.forEach(o => { const a = t * o.sp + o.ph; o.d.position.set(o.cx + Math.cos(a) * o.r, R.y + 0.05 + Math.sin(t * 2 + o.ph) * 0.01, o.cz + Math.sin(a) * o.r * 0.5); o.d.rotation.y = Math.atan2(-Math.sin(a) * o.r, Math.cos(a) * o.r * 0.5); if (Math.random() < dt * 0.15) riverRipple(o.d.position.x, o.d.position.z, 0.4, 1.2); });
@@ -19287,6 +19311,252 @@
             ['pointerup', 'pointercancel'].forEach(ev => btn.addEventListener(ev, e => { riverPress(false); riverHudUpdate(); }));
             window.addEventListener('keydown', e => { if (RF.active && e.code === 'Space' && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) { e.preventDefault(); riverPress(true); riverHudUpdate(); } }, true);
             window.addEventListener('keyup', e => { if (RF.active && e.code === 'Space') { e.preventDefault(); riverPress(false); riverHudUpdate(); } }, true);
+        }
+
+        // ---------------------------------------------------------------- 水燈亭：河堤邊的小亭子，跟阿婆買一盞水燈，寫上心願，從亭前石階放進河裡順流而下
+        const WL = { x: 20, z: 140.6, land: { x: 20, hw: 1.1, z0: 146.3, z1: 148.7 }, lanterns: [], kit: null, count: 0, style: 'lotus', purpose: 0 };
+        const WL_STYLES = [
+            { k: 'lotus', name: '蓮花燈', e: '🪷', note: '粉色蓮瓣托著一盞燭火' },
+            { k: 'house', name: '水燈頭', e: '🏮', note: '紙糊的小厝，中元普渡引路用' },
+            { k: 'boat', name: '祈福小船', e: '⛵', note: '小木船載著燭火與心願' }
+        ];
+        const WL_PURPOSE = [
+            { name: '祈求平安', text: '闔家平安' }, { name: '追思祖先', text: '慎終追遠' },
+            { name: '許下心願', text: '心想事成' }, { name: '感恩還願', text: '感恩神恩' }
+        ];
+        const onWlLanding = (x, z) => Math.abs(x - WL.land.x) < WL.land.hw - 0.15 && z > WL.land.z0 - 0.2;
+        function wlKit() {
+            if (WL.kit) return WL.kit;
+            const MSM = THREE.MeshStandardMaterial;
+            const petal = new MSM({ color: 0xf6a5c0, emissive: 0xff6fa0, emissiveIntensity: 0.25, roughness: 0.55, side: THREE.DoubleSide });
+            const petalIn = new MSM({ color: 0xfde4ec, emissive: 0xffc0d4, emissiveIntensity: 0.3, roughness: 0.5, side: THREE.DoubleSide });
+            const leaf = new MSM({ color: 0x3f7a3a, roughness: 0.6, side: THREE.DoubleSide });
+            const paperR = new MSM({ color: 0xd62e2e, emissive: 0xff5a2a, emissiveIntensity: 0.3, roughness: 0.7 });
+            const paperY = new MSM({ color: 0xf3c94a, emissive: 0xffb02a, emissiveIntensity: 0.35, roughness: 0.7 });
+            const win = new MSM({ color: 0xffe6a0, emissive: 0xffc860, emissiveIntensity: 0.9, roughness: 0.6 });
+            const wood = new MSM({ color: 0x9a6a3c, roughness: 0.7 }), board = new MSM({ color: 0x6b4a2a, roughness: 0.8 });
+            const boatWood = new MSM({ color: 0xa8743f, roughness: 0.7, side: THREE.DoubleSide });
+            const sail = new MSM({ color: 0xf3c94a, emissive: 0xffb02a, emissiveIntensity: 0.35, roughness: 0.7, side: THREE.DoubleSide });
+            const candle = new MSM({ color: 0xf8f4ea, roughness: 0.5 });
+            const flame = new THREE.MeshBasicMaterial({ color: 0xffc35a, toneMapped: false });
+            [[petal, 0.25, 0.7], [petalIn, 0.3, 0.8], [paperR, 0.3, 0.9], [paperY, 0.35, 1.0], [sail, 0.35, 1.0], [win, 0.9, 1.8]].forEach(([m, d, n]) => registerNightEmissive(m, d, n));
+            const petalGeo = new THREE.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.55, 1.6, 1).translate(0, 0, 0.09);
+            return (WL.kit = { petal, petalIn, leaf, paperR, paperY, win, wood, board, boatWood, sail, candle, flame, petalGeo,
+                pad: new THREE.CircleGeometry(0.3, 18, 0.25, Math.PI * 2 - 0.25).rotateX(-Math.PI / 2),
+                cand: new THREE.CylinderGeometry(0.03, 0.03, 0.1, 10), flameGeo: new THREE.ConeGeometry(0.022, 0.07, 8).translate(0, 0.035, 0) });
+        }
+        function wlTagTex(text) {
+            const c = document.createElement('canvas'); c.width = 64; c.height = 200;
+            const x = c.getContext('2d'); x.fillStyle = '#c8231e'; x.fillRect(0, 0, 64, 200); x.strokeStyle = '#f2c14e'; x.lineWidth = 4; x.strokeRect(3, 3, 58, 194);
+            const t = [...String(text || '').slice(0, 8)], fs = t.length > 5 ? 24 : 30;
+            x.fillStyle = '#ffe9a8'; x.font = `900 ${fs}px "LXGW WenKai TC","Noto Serif TC",serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+            t.forEach((ch, i) => x.fillText(ch, 32, 100 + (i - (t.length - 1) / 2) * (fs + 2)));
+            const tex = new THREE.CanvasTexture(c); return tex;
+        }
+        // one floating lantern: lotus / paper house / little boat, with a candle, a glow and a pool of light on the water
+        function makeWaterLantern(style, text) {
+            const K = wlKit(), g = new THREE.Group();
+            const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+            let cy = 0.12;
+            if (style === 'house') {
+                add(new THREE.BoxGeometry(0.44, 0.04, 0.44), K.board, 0, 0.02, 0);
+                add(new THREE.BoxGeometry(0.3, 0.24, 0.26), K.paperR, 0, 0.16, 0);
+                [-1, 1].forEach(s => { add(new THREE.PlaneGeometry(0.09, 0.1), K.win, s * 0.07, 0.17, 0.131); add(new THREE.PlaneGeometry(0.09, 0.1), K.win, s * 0.07, 0.17, -0.131).rotation.y = Math.PI; });
+                const roof = add(new THREE.ConeGeometry(0.26, 0.16, 4), K.paperY, 0, 0.36, 0); roof.rotation.y = Math.PI / 4; roof.scale.set(1.15, 1, 1);
+                add(new THREE.SphereGeometry(0.025, 8, 6), K.paperY, 0, 0.46, 0);
+                cy = 0.08;
+            } else if (style === 'boat') {
+                // a round-bottomed hull: half a cylinder lying along z, open side up, pinched at bow and stern
+                const hg = new THREE.CylinderGeometry(0.16, 0.16, 0.62, 16, 6, false, Math.PI / 2, Math.PI), hp = hg.attributes.position;
+                for (let i = 0; i < hp.count; i++) { const yy = hp.getY(i) / 0.31, pinch = 1 - Math.pow(Math.abs(yy), 2.2) * 0.8; hp.setX(i, hp.getX(i) * pinch); hp.setZ(i, hp.getZ(i) * (0.55 + 0.45 * pinch)); }
+                hg.computeVertexNormals();
+                const hull = add(hg, K.boatWood, 0, 0.11, 0); hull.rotation.x = -Math.PI / 2; hull.scale.set(1, 1, 0.65);
+                add(new THREE.BoxGeometry(0.22, 0.015, 0.36), K.board, 0, 0.105, 0);
+                add(new THREE.CylinderGeometry(0.008, 0.008, 0.38, 5), K.board, 0, 0.3, -0.08);
+                const sail = add(new THREE.PlaneGeometry(0.22, 0.24), K.sail, 0, 0.33, -0.08); sail.rotation.y = Math.PI / 2;
+                cy = 0.12;
+            } else {
+                add(K.pad, K.leaf, 0, 0.01, 0);
+                for (let i = 0; i < 10; i++) { const p = add(K.petalGeo, K.petal, 0, 0.05, 0); p.rotation.set(-0.55, i * Math.PI / 5, 0, 'YXZ'); }
+                for (let i = 0; i < 7; i++) { const p = add(K.petalGeo, K.petalIn, 0, 0.06, 0); p.scale.setScalar(0.72); p.rotation.set(-0.3, i * Math.PI * 2 / 7 + 0.3, 0, 'YXZ'); }
+                cy = 0.1;
+            }
+            add(K.cand, K.candle, style === 'house' ? 0 : 0, cy + 0.05, style === 'boat' ? 0.12 : 0);
+            const fl = add(K.flameGeo, K.flame, 0, cy + 0.1, style === 'boat' ? 0.12 : 0);
+            const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: getPuffTexture(), color: 0xffb060, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+            glow.position.set(0, cy + 0.12, style === 'boat' ? 0.12 : 0); glow.scale.set(0.8, 0.8, 1); g.add(glow);
+            const pool = new THREE.Mesh(new THREE.CircleGeometry(1.3, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: getLightPoolTexture(), color: 0xffa040, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+            pool.position.y = 0.005; pool.renderOrder = 2; g.add(pool);
+            if (text) {
+                const tag = add(new THREE.PlaneGeometry(0.075, 0.23), new THREE.MeshStandardMaterial({ map: wlTagTex(text), roughness: 0.8, side: THREE.DoubleSide, emissive: 0x331008, emissiveIntensity: 0.4 }), style === 'house' ? 0.17 : 0.2, 0.2, style === 'boat' ? -0.15 : 0.05);
+                if (style === 'house') { tag.position.set(0, 0.16, 0.135); tag.scale.set(0.9, 0.9, 1); } else tag.rotation.y = Math.PI / 2 - 0.3;
+            }
+            g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+            g.userData = { glow, pool, fl, ph: Math.random() * 6 };
+            return g;
+        }
+        function buildWaterLanternPavilion(goldMat) {
+            const VM = villageMats(), M = VM.M, R = RIVER;
+            const g = new THREE.Group(); g.position.set(WL.x, 0, WL.z); templeGroup.add(g); WL.group = g;
+            const click = { interactType: 'waterlantern', label: '🪷 水燈亭（點擊買水燈）' };
+            const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; m.userData = { ...click }; clickableMeshes.push(m); g.add(m); return m; };
+            const red = new THREE.MeshStandardMaterial({ color: 0xa3241c, roughness: 0.45 }), green = new THREE.MeshStandardMaterial({ color: 0x1f5c3d, roughness: 0.5 });
+            const tileT = VM.tileTex.clone(); tileT.needsUpdate = true; tileT.repeat.set(3, 2);
+            const tile = new THREE.MeshStandardMaterial({ map: tileT, color: 0x5a6470, roughness: 0.7, side: THREE.DoubleSide });
+            add(new THREE.BoxGeometry(3.8, 0.3, 3.8), M.stone, 0, 0.15, 0);
+            add(new THREE.BoxGeometry(1.6, 0.15, 0.5), M.stone, 0, 0.075, 2.15);
+            [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]].forEach(([x, z]) => {
+                add(new THREE.CylinderGeometry(0.2, 0.22, 0.16, 10), M.stone, x, 0.38, z);
+                add(new THREE.CylinderGeometry(0.11, 0.12, 2.5, 12), red, x, 1.7, z);
+                colliders.push({ x: WL.x + x, z: WL.z + z, r: 0.25 });
+            });
+            [[0, -1.5, 0], [0, 1.5, 0], [-1.5, 0, Math.PI / 2], [1.5, 0, Math.PI / 2]].forEach(([x, z, ry]) => { add(new THREE.BoxGeometry(3.3, 0.2, 0.16), red, x, 2.9, z, ry); add(new THREE.BoxGeometry(3.3, 0.08, 0.17), green, x, 2.76, z, ry); add(new THREE.BoxGeometry(3.3, 0.03, 0.18), goldMat, x, 2.81, z, ry); });
+            // pyramid roof with a dark green eave band and upturned corners
+            [[0, -1.95, 0], [0, 1.95, 0], [-1.95, 0, Math.PI / 2], [1.95, 0, Math.PI / 2]].forEach(([x, z, ry]) => add(new THREE.BoxGeometry(4.0, 0.1, 0.14), green, x, 3.02, z, ry));
+            const roof = add(new THREE.ConeGeometry(2.95, 1.35, 4, 1, true), tile, 0, 3.7, 0, Math.PI / 4);
+            add(new THREE.ConeGeometry(2.7, 1.2, 4, 1), new THREE.MeshStandardMaterial({ color: 0x3a2a20, roughness: 0.9, side: THREE.BackSide }), 0, 3.66, 0, Math.PI / 4);
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+                const c = add(new THREE.ConeGeometry(0.09, 0.7, 6), green, sx * 2.0, 3.15, sz * 2.0);
+                c.rotation.set(sz * 1.0, 0, -sx * 1.0); c.rotation.order = 'XZY';
+            });
+            add(new THREE.SphereGeometry(0.16, 12, 10), goldMat, 0, 4.42, 0);
+            add(new THREE.ConeGeometry(0.08, 0.3, 8), goldMat, 0, 4.66, 0);
+            // the 水燈亭 plaque
+            const pc = document.createElement('canvas'); pc.width = 384; pc.height = 128;
+            const px = pc.getContext('2d'); px.fillStyle = '#1f3a2c'; px.fillRect(0, 0, 384, 128); px.strokeStyle = '#d9a520'; px.lineWidth = 10; px.strokeRect(5, 5, 374, 118);
+            px.fillStyle = '#f5cf5a'; px.font = '900 76px "LXGW WenKai TC","Noto Serif TC",serif'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillText('水燈亭', 192, 68);
+            add(new THREE.PlaneGeometry(1.35, 0.45), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(pc), roughness: 0.6 }), 0, 2.48, 1.6);
+            // hanging red lanterns
+            [-1.15, 1.15].forEach(x => { add(new THREE.CylinderGeometry(0.006, 0.006, 0.25, 4), M.darkStone || red, x, 2.68, 1.5); const l = add(new THREE.SphereGeometry(0.2, 14, 10), VM.lantern, x, 2.42, 1.5); l.scale.y = 1.2; addNightGlow(g, new THREE.Vector3(x, 2.42, 1.5), 0xff7a3d, 1.8); });
+            // the counter with lanterns for sale
+            add(new THREE.BoxGeometry(2.2, 0.72, 0.7), VM.lightWood, 0, 0.66, -0.4);
+            add(new THREE.BoxGeometry(2.3, 0.05, 0.8), VM.darkWood, 0, 1.04, -0.4);
+            const cloth = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.85 });
+            add(new THREE.BoxGeometry(2.22, 0.4, 0.02), cloth, 0, 0.78, -0.04);
+            ['lotus', 'house', 'boat'].forEach((st, i) => { const L = makeWaterLantern(st, ''); L.position.set(-0.7 + i * 0.7, 1.07, -0.35); L.userData.pool.visible = false; L.scale.setScalar(0.9); L.traverse(o => { if (o.isMesh) { o.userData = { ...click }; clickableMeshes.push(o); } }); g.add(L); });
+            colliders.push({ x: WL.x - 0.6, z: WL.z - 0.4, r: 0.5 }, { x: WL.x + 0.6, z: WL.z - 0.4, r: 0.5 });
+            // a price board
+            const bc = document.createElement('canvas'); bc.width = 160; bc.height = 220;
+            const bx = bc.getContext('2d'); bx.fillStyle = '#fbfaf5'; bx.fillRect(0, 0, 160, 220); bx.strokeStyle = '#7c2d12'; bx.lineWidth = 6; bx.strokeRect(3, 3, 154, 214);
+            bx.textAlign = 'center'; bx.fillStyle = '#b91c1c'; bx.font = '900 30px "LXGW WenKai TC","Noto Serif TC",serif'; bx.fillText('放水燈', 80, 44);
+            bx.fillStyle = '#1e3a8a'; bx.font = '700 24px "LXGW WenKai TC","Noto Serif TC",serif'; bx.fillText('蓮花燈', 80, 92); bx.fillText('水燈頭', 80, 126); bx.fillText('祈福小船', 80, 160);
+            bx.fillStyle = '#15803d'; bx.font = '700 20px "LXGW WenKai TC","Noto Serif TC",serif'; bx.fillText('香油隨喜', 80, 198);
+            const pb = add(new THREE.PlaneGeometry(0.42, 0.58), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(bc), roughness: 0.8, side: THREE.DoubleSide }), 1.25, 1.35, -0.75, -0.3);
+            add(new THREE.BoxGeometry(0.04, 1.1, 0.04), VM.darkWood, 1.25, 0.85, -0.78, -0.3);
+            // the old lady who sells them
+            try {
+                const v = createLookDoll({ skin: 0xe8bf98, mood: 'smile', shirt: 0x7c3aed, hair: 0xb9b2a6, style: 'bun', gender: 'f', age: 'old', sash: 0x4c1d95, pants: 0x1f2937, hat: 'none', acc: 'none', beard: 'none', skirt: false });
+                v.position.set(0.35, 0.3, -1.25); g.add(v); v.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData = { ...click }; clickableMeshes.push(o); } });
+                const ud = v.userData; if (ud.rightArm) { ud.rightArm.rotation.x = -0.6; }
+                WL.vendor = v;
+            } catch (e) {}
+            // stone path from the bank walk and the landing steps down to the water
+            const slab = VM.slabTex.clone(); slab.needsUpdate = true; slab.repeat.set(0.6, 0.5);
+            const pth = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.4), new THREE.MeshStandardMaterial({ map: slab, roughness: 0.9 })); pth.rotation.x = -Math.PI / 2; pth.position.set(WL.x, 0.023, WL.z + 2.4 + 0.7); pth.receiveShadow = true; templeGroup.add(pth);
+            const L = WL.land, stoneM = new THREE.MeshStandardMaterial({ color: 0xa39b8c, roughness: 0.85 });
+            const st = (w, h, d, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stoneM); m.position.set(L.x, y, z); m.castShadow = true; m.receiveShadow = true; templeGroup.add(m); };
+            st(L.hw * 2, 0.12, L.z1 - L.z0, 0.0, (L.z0 + L.z1) / 2);
+            st(L.hw * 2, 0.12, 0.42, -0.16, L.z1 + 0.21); st(L.hw * 2, 0.12, 0.42, -0.3, L.z1 + 0.63);
+            [-1, 1].forEach(s => { st(0.18, 0.5, L.z1 - L.z0 + 0.8, 0.1, (L.z0 + L.z1) / 2 + 0.4); templeGroup.children[templeGroup.children.length - 1].position.x = L.x + s * (L.hw + 0.09); });
+            addLightPool(WL.x, WL.z + 0.5, 3.6, 0.8);
+            const an = new THREE.Object3D(); an.position.set(0, 5.0, 0); g.add(an);
+            register3DLabel(an, 0, '🪷 水燈亭', '#f9a8d4', () => openWaterLanternModal());
+        }
+        function openWaterLanternModal() {
+            hideHoverLabel && hideHoverLabel();
+            const el = document.getElementById('wlModal'); if (!el) return;
+            el.classList.remove('hidden');
+            renderWlModal();
+            try { WL.count = +localStorage.getItem('temple.wlCount') || 0; } catch (e) {}
+            document.getElementById('wlCount').textContent = WL.count ? `你已經放過 ${WL.count} 盞水燈` : '';
+        }
+        function closeWaterLanternModal() { document.getElementById('wlModal').classList.add('hidden'); }
+        function renderWlModal() {
+            document.getElementById('wlStyles').innerHTML = WL_STYLES.map(s => `<button onclick="WL.style='${s.k}';renderWlModal()" class="flex-1 rounded-xl px-1.5 py-2 border text-center ${WL.style === s.k ? 'border-pink-300 bg-pink-900/40' : 'border-amber-300/30 bg-black/30'}"><div class="text-2xl leading-none">${s.e}</div><div class="text-[12px] font-bold text-amber-100 mt-1">${s.name}</div><div class="text-[10px] text-stone-300 mt-0.5 leading-tight">${s.note}</div></button>`).join('');
+            document.getElementById('wlPurpose').innerHTML = WL_PURPOSE.map((p, i) => `<button onclick="WL.purpose=${i};document.getElementById('wlText').placeholder='${p.text}';renderWlModal()" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${WL.purpose === i ? 'border-pink-300 bg-pink-900/40 text-pink-100' : 'border-amber-300/30 bg-black/30 text-amber-100'}">${p.name}</button>`).join('');
+        }
+        function releaseWaterLantern() {
+            const inp = document.getElementById('wlText');
+            const text = ((inp.value || '').replace(/\s+/g, '').slice(0, 8)) || WL_PURPOSE[WL.purpose].text;
+            closeWaterLanternModal();
+            if (typeof RF !== 'undefined' && RF.active) stopRiverFishing();
+            if (state.towerFloor > 1 || state.upstairs) { showToast('先下樓，到村子北邊的問心河畔放水燈'); return; }
+            ensureAudioCtx && ensureAudioCtx();
+            const L = WL.land;
+            if (playerAvatarGroup) {
+                state.seated = false;
+                playerAvatarGroup.position.set(L.x, 0.06, L.z1 - 0.35);
+                playerAvatarGroup.rotation.y = 0;
+                try { setPlayerPose('kneel'); } catch (e) {}
+                setTimeout(() => { try { setPlayerPose('stand'); } catch (e) {} }, 3200);
+            }
+            const lan = spawnWaterLantern(WL.style, text, true);
+            camControl.desiredTarget.set(L.x - 3, 0.4, L.z1 + 2);
+            camControl.desiredSpherical.radius = window.innerWidth < 768 ? 11 : 8.5;
+            camControl.desiredSpherical.theta = Math.PI - 0.75;
+            camControl.desiredSpherical.phi = 1.22;
+            WL.count++; try { localStorage.setItem('temple.wlCount', String(WL.count)); } catch (e) {}
+            try { playTempleBellSound(784); setTimeout(() => playTempleBellSound(1046), 450); } catch (e) {}
+            emitAct('waterlantern', { mode: WL.style });
+            showToast(`${WL_STYLES.find(s => s.k === WL.style).e} 輕輕把寫著「${text}」的水燈放進河裡，看著它順流而去…`);
+            WL.follow = { lan, until: performance.now() + 9000 };
+        }
+        // mine = launched from my hands at the landing; peers' lanterns just appear at the landing
+        function spawnWaterLantern(style, text, mine) {
+            if (!RIVER.group) return null;
+            const R = RIVER, L = WL.land;
+            if (WL.lanterns.length >= 40) { const o = WL.lanterns.shift(); disposeWaterLantern(o); }
+            const g = makeWaterLantern(WL_STYLES.some(s => s.k === style) ? style : 'lotus', text);
+            g.position.set(L.x + (mine ? 0 : (Math.random() - 0.5)), mine ? 0.55 : R.y, L.z1 + (mine ? 0.3 : 1.2));
+            templeGroup.add(g);
+            const o = { g, t: 0, mine, lane: R.bankZ + 2.2 + Math.random() * (R.farZ - R.bankZ - 4.4), vx: -(0.22 + Math.random() * 0.12), spin: (Math.random() - 0.5) * 0.25, ph: Math.random() * 6, phase: mine ? 'place' : 'drift', fade: 1 };
+            WL.lanterns.push(o);
+            return o;
+        }
+        function disposeWaterLantern(o) {
+            templeGroup.remove(o.g);
+            const keep = new Set(Object.values(WL.kit || {}));
+            o.g.traverse(m => {
+                if (!(m.isMesh || m.isSprite)) return;
+                if (m.material && !keep.has(m.material)) { if (m.material.map && m.material.map.image && m.material.map.image.height === 200) m.material.map.dispose(); m.material.dispose(); }
+                if (m.isMesh && !keep.has(m.geometry)) m.geometry.dispose();
+            });
+        }
+        function updateWaterLanterns(t, dt) {
+            const R = RIVER, night = !!state.nightMode, L = WL.land;
+            if (WL.vendor && WL.vendor.userData.rightArm) WL.vendor.userData.rightArm.rotation.x = -0.6 + Math.sin(t * 1.3) * 0.15;
+            for (let i = WL.lanterns.length - 1; i >= 0; i--) {
+                const o = WL.lanterns[i], g = o.g, ud = g.userData;
+                o.t += dt;
+                if (o.phase === 'place') {   // lowered from the hands onto the water, then a gentle push
+                    const u = Math.min(1, o.t / 1.6), e = u * u * (3 - 2 * u);
+                    g.position.set(L.x, 0.55 + (R.y - 0.55) * e, L.z1 + 0.3 + e * 0.9);
+                    if (u >= 1) { o.phase = 'drift'; o.t = 0; riverRipple(g.position.x, g.position.z, 0.7, 1.4); }
+                } else {
+                    const p = g.position;
+                    const push = o.mine && o.t < 6 ? (1 - o.t / 6) * 0.35 : 0;
+                    p.x += o.vx * dt * Math.min(1, o.t / 4 + 0.15);
+                    p.z += ((o.lane - p.z) * 0.06 + push) * dt + Math.sin(o.t * 0.35 + o.ph) * 0.06 * dt;
+                    p.y = R.y + 0.01 + Math.sin(o.t * 1.7 + o.ph) * 0.012;
+                    g.rotation.y += o.spin * dt;
+                    g.rotation.x = Math.sin(o.t * 1.3 + o.ph) * 0.04; g.rotation.z = Math.cos(o.t * 1.1 + o.ph) * 0.04;
+                    if (p.x < -105) o.fade -= dt / 5;
+                    if (o.fade <= 0) { disposeWaterLantern(o); WL.lanterns.splice(i, 1); continue; }
+                }
+                const fl = 0.85 + Math.sin(t * 13 + ud.ph) * 0.08 + Math.sin(t * 7.3 + ud.ph * 2) * 0.07;
+                ud.glow.material.opacity = (night ? 0.95 : 0.4) * fl * o.fade;
+                const gs = (night ? 1.1 : 0.7) * fl; ud.glow.scale.set(gs, gs, 1);
+                ud.pool.material.opacity = (night ? 0.75 : 0.18) * fl * o.fade;
+                ud.pool.visible = o.phase === 'drift';
+                ud.fl.scale.set(1, fl * 1.1, 1);
+                if (o.fade < 1) g.scale.setScalar(Math.max(0.01, o.fade));
+            }
+            // the camera follows my lantern for a few seconds after it is released
+            if (WL.follow && WL.follow.lan && performance.now() < WL.follow.until && WL.lanterns.includes(WL.follow.lan) && WL.follow.lan.phase === 'drift') {
+                const p = WL.follow.lan.g.position, k = 1 - Math.exp(-dt * 1.5);
+                camControl.desiredTarget.x += (p.x - 1.5 - camControl.desiredTarget.x) * k;
+                camControl.desiredTarget.z += (p.z - camControl.desiredTarget.z) * k;
+            }
         }
 
         // ---------------------------------------------------------------- shared game modal
@@ -22101,7 +22371,7 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             ['偏殿', ['tudigong', 'light', 'lampwall_gm', 'lampwall_ts', 'side_left', 'side_right', 'side_wing_left', 'side_wing_right', 'tigercave', 'side_dizang']],
             ['後殿', ['rearhall', 'guandi', 'tianshi', 'xuantian', 'yuhuang', 'sanqing']],
             ['廟埕', ['gate', 'belltower', 'drumtower', 'futian', 'jinlu', 'shoujing', 'fivecamp', 'shitou', 'wishtree', 'puppet', 'longquan', 'village', 'guanyinpond', 'grounds']],
-            ['活動', ['shengdan', 'myhome', 'tofu', 'mg_fish', 'mg_balloon', 'mg_ring', 'river', 'fortune', 'xiaoren', 'miaozhu', 'zhaitang', 'yufo', 'cat', 'monk', 'fireworks', 'festival']]
+            ['活動', ['shengdan', 'myhome', 'tofu', 'mg_fish', 'mg_balloon', 'mg_ring', 'river', 'shuideng', 'fortune', 'xiaoren', 'miaozhu', 'zhaitang', 'yufo', 'cat', 'monk', 'fireworks', 'festival']]
         ];
         let camGroupActive = 0;
         function showCamGroup(i) {
@@ -22167,6 +22437,7 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             presets.wishtree = { r: 13, theta: -0.95, phi: 1.12, tx: WISHTREE.x - 2, ty: 2.0, tz: WISHTREE.z + 0.5 };
             if (TIGER_CAVE.cam) presets.tigercave = TIGER_CAVE.cam;
             Object.entries(MG_INFO).forEach(([k, I]) => { presets['mg_' + k] = { r: 7, theta: I.pos.rot + 0.35, phi: 1.22, tx: I.pos.x, ty: 1.3, tz: I.pos.z }; });
+            presets.shuideng = { r: 12, theta: 0.4, phi: 1.22, tx: WL.x, ty: 1.4, tz: WL.z + 2.5 };
             presets.river = { r: 22, theta: Math.PI + 0.55, phi: 1.22, tx: RIVER.pier.x - 3, ty: 0.6, tz: RIVER.bankZ + 2 };
             presets.tofu = { r: 7.5, theta: TOFU_POS.rot + 0.45, phi: 1.22, tx: TOFU_POS.x, ty: 1.3, tz: TOFU_POS.z };
             presets.village = { r: 72, theta: 0.35, phi: 0.95, tx: VILLAGE.axisX, ty: 0, tz: VILLAGE.crossZ };
@@ -22356,6 +22627,7 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             else if (type === 'tofu') openTofuGame();
             else if (type === 'minigame') openMiniGame(ud.game);
             else if (type === 'riverfish') startRiverFishing(ud.spot);
+            else if (type === 'waterlantern') openWaterLanternModal();
             else if (type === 'riverboard') { moveCameraPreset('river'); showToast('🏆 最大尾排行榜：坐到釣魚台、柳樹下或大石頭上就能開始釣魚'); }
             else if (type === 'jiao') jiaoInteract();
             else if (type === 'xiaoren') openXiaorenModal();
