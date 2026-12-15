@@ -24270,10 +24270,10 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
         // =====================================================================
         // 濟公師父 AI 問事（公開版）：Firebase AI Logic → Gemini Developer API（免費額度）
         // - 只在有 FIREBASE_CONFIG 的公開版啟用；連不上、額度用完或未設定時，自動退回固定語錄
-        // - App Check（reCAPTCHA v3）保護：AI_APP_CHECK_SITE_KEY 填入 reCAPTCHA 網站金鑰（公開金鑰，可放在網頁）
+        // - App Check（Fraud Defense / reCAPTCHA Enterprise）保護：AI_APP_CHECK_SITE_KEY 填入 Google Cloud 專案 wenxintang 的網站金鑰（公開金鑰，可放在網頁）
         // - 每台裝置每天最多 AI_DAILY_LIMIT 次（5 次），用完當天改用固定語錄；每次間隔至少 4 秒
         // =====================================================================
-        const AI_APP_CHECK_SITE_KEY = '6LeqoB8uAAAAAOEL6cpjAqsXGSfaFOjMZxm9Cnwo';   // reCAPTCHA v3 網站金鑰（公開金鑰）
+        const AI_APP_CHECK_SITE_KEY = '6LeqoB8uAAAAAOEL6cpjAqsXGSfaFOjMZxm9Cnwo';   // Fraud Defense（reCAPTCHA Enterprise）網站金鑰（公開金鑰）
         const AI_SDK = 'https://www.gstatic.com/firebasejs/13.1.0/';
         const AI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
         const AI_DAILY_LIMIT = 5;
@@ -24309,7 +24309,7 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
                 const app = appMod.getApps().find(a => a.name === 'jigong-ai') || appMod.initializeApp(FIREBASE_CONFIG, 'jigong-ai');
                 if (AI_APP_CHECK_SITE_KEY) {
                     const ac = await import(AI_SDK + 'firebase-app-check.js');
-                    try { ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(AI_APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) {}
+                    try { ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(AI_APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) {}
                 }
                 const ai = aiMod.getAI(app, { backend: new aiMod.GoogleAIBackend() });
                 JIGONG_AI.make = name => aiMod.getGenerativeModel(ai, {
