@@ -18956,7 +18956,7 @@
             const px = paddyC.getContext('2d'); px.fillStyle = '#7fae4f'; px.fillRect(0, 0, 64, 64); for (let r = 0; r < 64; r += 4) { px.fillStyle = 'rgba(60,110,40,0.55)'; px.fillRect(0, r, 64, 1.5); }
             const paddyT = new THREE.CanvasTexture(paddyC); paddyT.wrapS = paddyT.wrapT = THREE.RepeatWrapping; paddyT.repeat.set(5, 5);
             const paddyM = new THREE.MeshStandardMaterial({ map: paddyT, roughness: 0.9 });
-            [[-110, 190], [-38, 197], [20, 190], [70, 194], [120, 190]].forEach(([x, z]) => { plane(x - 14, x + 14, z - 9, z + 9, 0.012, paddyM); });
+            [[-110, 190], [20, 190], [70, 194], [120, 190]].forEach(([x, z]) => { plane(x - 14, x + 14, z - 9, z + 9, 0.012, paddyM); });
             // a red arched stone bridge further downstream: walk over it to 問心農場 on the far bank
             const bridgeX = -62, span = R.farZ - R.bankZ + 4, stoneM = new THREE.MeshStandardMaterial({ color: 0xb7afa2, roughness: 0.85 }), railM = new THREE.MeshStandardMaterial({ color: 0xa3241c, roughness: 0.5 });
             for (let k = 0; k <= 20; k++) {
@@ -19650,13 +19650,24 @@
             return ch;
         }
 
-        // ---- geometry helpers: parts with a solid colour each, merged into one vertex-coloured mesh
+        // ---- geometry helpers: parts with a solid colour each (optionally fading to a tip colour), merged into one vertex-coloured mesh
+        // shading baked in: undersides and parts near the ground are darker, plus a little per-vertex colour noise
         function fmMerge(parts) {
-            const pos = [], nor = [], col = [], c = new THREE.Color();
-            parts.forEach(({ geo, color, m }) => {
-                const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(m);
+            const pos = [], nor = [], col = [], c = new THREE.Color(), c2 = new THREE.Color();
+            parts.forEach(({ geo, color, m, tip }) => {
+                const g = geo.index ? geo.toNonIndexed() : geo.clone();
+                let z0 = 0, z1 = 1;
+                if (tip != null) { g.computeBoundingBox(); z0 = g.boundingBox.min.z; z1 = g.boundingBox.max.z; c2.set(tip); }
+                const lp = tip != null ? g.attributes.position.array.slice() : null;
+                g.applyMatrix4(m);
                 const p = g.attributes.position.array, n = g.attributes.normal.array; c.set(color);
-                for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c.r, c.g, c.b); }
+                for (let i = 0; i < p.length; i += 3) {
+                    let r = c.r, gg = c.g, b = c.b;
+                    if (lp) { const t = Math.max(0, Math.min(1, (lp[i + 2] - z0) / ((z1 - z0) || 1))); r += (c2.r - r) * t; gg += (c2.g - gg) * t; b += (c2.b - b) * t; }
+                    const h = Math.sin(p[i] * 12.9898 + p[i + 1] * 78.233 + p[i + 2] * 37.719) * 43758.5453;
+                    const k = (0.8 + 0.2 * (n[i + 1] * 0.5 + 0.5)) * (0.7 + 0.3 * Math.min(1, Math.max(0, p[i + 1] / 0.3))) * (0.94 + 0.12 * (h - Math.floor(h)));
+                    pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(r * k, gg * k, b * k);
+                }
                 g.dispose();
             });
             const out = new THREE.BufferGeometry();
@@ -19668,66 +19679,115 @@
         }
         function fmParts() {
             const parts = [], o = new THREE.Object3D(); o.rotation.order = 'YXZ';
-            const put = (geo, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push({ geo, color, m: o.matrix.clone() }); };
-            return { put, parts, geo: () => fmMerge(parts) };
+            const put = (geo, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, tip = null) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push({ geo, color, m: o.matrix.clone(), tip }); };
+            // a stem from (x,y,z) heading out at yaw a and elevation e; returns its tip
+            const stem = (geo, color, x, y, z, a, e, len, r) => { put(geo, color, x, y, z, Math.PI / 2 - e, a, 0, r, len, r); return [x + Math.sin(a) * len * Math.cos(e), y + len * Math.sin(e), z + Math.cos(a) * len * Math.cos(e)]; };
+            // a shaped, folded, drooping leaf blade pointing out at yaw a, elevation e
+            const leaf = (shape, color, tip, x, y, z, a, e, w, len, droop = 0.3) => put(fmLeafGeo(shape, droop), color, x, y, z, -e, a, 0, w, len, len, tip);
+            return { put, stem, leaf, parts, geo: () => fmMerge(parts) };
+        }
+        // unit leaf: base at the origin, tip at z=1, full width 1; edges fold up a little and the tip droops
+        const FM_LEAF = {};
+        function fmLeafGeo(shape, droop) {
+            const key = shape + Math.round(droop * 20); if (FM_LEAF[key]) return FM_LEAF[key];
+            const NS = 8, pos = [], idx = [];
+            const hw = t => shape === 'strap' ? 0.5 * Math.min(1, t * 6) * (1 - Math.pow(t, 4)) : shape === 'heart' ? 0.5 * Math.pow(Math.sin(Math.PI * (0.18 + 0.82 * t)), 0.75) * (t < 0.12 ? 0.6 + t * 3.3 : 1) : shape === 'oval' ? 0.5 * Math.pow(Math.sin(Math.PI * t), 0.6) : 0.5 * Math.pow(Math.sin(Math.PI * t), 0.9) * (1 - 0.35 * t);
+            for (let i = 0; i <= NS; i++) {
+                const t = i / NS, w = Math.max(0.01, hw(t)), y = -droop * t * t;
+                [-1, -0.5, 0, 0.5, 1].forEach(u => pos.push(u * w, y + Math.abs(u) * w * 0.18 - (u === 0 ? 0.004 : 0), t + (Math.abs(u) === 1 ? -0.03 * Math.sin(Math.PI * t) : 0)));
+            }
+            for (let i = 0; i < NS; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j, b = a + 5; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+            return (FM_LEAF[key] = g);
         }
         function fmG() {
             if (fmG.g) return fmG.g;
+            const lumpy = new THREE.SphereGeometry(1, 16, 12), lp = lumpy.attributes.position;
+            for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), y = lp.getY(i), z = lp.getZ(i), k = 1 + 0.05 * Math.sin(x * 9 + y * 4) * Math.cos(z * 8 - y * 3); lp.setXYZ(i, x * k, y * k, z * k); }
+            lumpy.computeVertexNormals();
             return (fmG.g = {
-                sph: new THREE.SphereGeometry(1, 10, 8), ico: new THREE.IcosahedronGeometry(1, 0), cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
+                sph: new THREE.SphereGeometry(1, 12, 9), ico: new THREE.IcosahedronGeometry(1, 0), cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
+                tcyl: new THREE.CylinderGeometry(0.62, 1, 1, 8), leg: new THREE.CylinderGeometry(1, 0.7, 1, 8), stem: new THREE.CylinderGeometry(0.7, 1, 1, 5).translate(0, 0.5, 0),
                 cone: new THREE.ConeGeometry(1, 1, 8), box: new THREE.BoxGeometry(1, 1, 1), leaf: new THREE.SphereGeometry(1, 8, 6).translate(0, 0, 1),
-                vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 })
+                clod: new THREE.DodecahedronGeometry(1, 0), lumpy,
+                vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
+                vcLeaf: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide })
             });
         }
+        // a tapered horn / tail along a few points
+        const fmTube = (pts, r0, r1, seg = 10) => vTaperTube(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, r0, r1, 6);
         // one plot's worth of plants for a crop at a growth stage (cached)
         const FM_PLANT_GEO = {};
         function fmPlotGeo(k, st) {
             const key = k + st; if (FM_PLANT_GEO[key]) return FM_PLANT_GEO[key];
-            const G = fmG(), P = fmParts(), put = P.put, y0 = 0.19, ripe = st === 3;
+            const G = fmG(), P = fmParts(), put = P.put, leaf = P.leaf, stem = P.stem, y0 = 0.2, ripe = st === 3;
             let seed = 11 + st * 7 + k.length * 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
             const spots = k === 'mel' ? [[0, -0.85], [0, 0.85]] : [[-0.6, -1.1], [0.6, -1.1], [-0.6, 0], [0.6, 0], [-0.6, 1.1], [0.6, 1.1]];
             spots.forEach(([x, z]) => {
-                const r = rnd() * 6.28;
-                put(G.sph, 0x4a3322, x, 0.17, z, 0, 0, 0, 0.17, 0.06, 0.17);
-                if (st === 0) { put(G.sph, 0x6b4a30, x, 0.21, z, 0, 0, 0, 0.05, 0.02, 0.05); return; }
+                const r = rnd() * 6.28, sz = 0.85 + rnd() * 0.3;
+                if (st === 0) { put(G.sph, 0x5a3e28, x, 0.2, z, 0, 0, 0, 0.12, 0.035, 0.12); put(G.clod, 0x6b4a30, x + 0.05, 0.22, z, r, r, 0, 0.03, 0.02, 0.03); return; }
                 if (st === 1) {
-                    put(G.cyl, 0x9bd35a, x, 0.23, z, 0, 0, 0, 0.008, 0.08, 0.008);
-                    for (let i = 0; i < 2; i++) put(G.leaf, 0x8fd14f, x, 0.27, z, -0.45, r + i * Math.PI, 0, 0.035, 0.01, 0.035);
+                    const t = stem(G.stem, 0x9bd35a, x, y0, z, r, 1.45, 0.07, 0.006);
+                    for (let i = 0; i < 2; i++) leaf('oval', 0x6fb544, 0xa5d96a, t[0], t[1], t[2], r + i * Math.PI, 0.35, 0.05, 0.06, 0.15);
+                    if (k !== 'mel' && k !== 'yam') leaf('lance', 0x5fa83c, 0x8fcf5a, t[0], t[1], t[2], r + 1.57, 1.0, 0.02, 0.05, 0.1);
                     return;
                 }
                 if (k === 'kxc') {
-                    const n = ripe ? 11 : 7, L = ripe ? 0.24 : 0.15;
-                    for (let i = 0; i < n; i++) { const a = r + i * 2.4, tilt = -(0.95 + rnd() * 0.45); put(G.cyl, 0xa7d36a, x + Math.sin(a) * 0.03, y0 + L * 0.5, z + Math.cos(a) * 0.03, 0, 0, 0, 0.008, L, 0.008); put(G.leaf, ripe ? 0x55a83c : 0x6dbb48, x + Math.sin(a) * 0.04, y0 + L * 0.7, z + Math.cos(a) * 0.04, tilt, a, 0, 0.04, 0.01, L * 0.55); }
+                    const n = ripe ? 11 : 7;
+                    for (let i = 0; i < n; i++) {
+                        const a = r + i * 2.4, e = 0.95 + rnd() * 0.45, t = stem(G.stem, 0x9fcc68, x, y0, z, a, e, (ripe ? 0.2 : 0.12) * (0.7 + rnd() * 0.5) * sz, 0.008);
+                        leaf('lance', 0x3f8a2e, 0x6db84a, t[0], t[1], t[2], a, e - 0.55, ripe ? 0.06 : 0.045, ripe ? 0.17 : 0.12, 0.35);
+                    }
                 } else if (k === 'cab') {
-                    const n = ripe ? 8 : 6;
-                    for (let i = 0; i < n; i++) put(G.leaf, i % 2 ? 0x5e9e45 : 0x6fae50, x, y0 + 0.03, z, -0.3 - rnd() * 0.25, r + i * 6.28 / n, 0, ripe ? 0.13 : 0.08, 0.025, ripe ? 0.11 : 0.07);
-                    put(G.sph, ripe ? 0xcfe7a2 : 0xa8d47a, x, y0 + (ripe ? 0.13 : 0.07), z, 0, 0, 0, ripe ? 0.19 : 0.09, ripe ? 0.16 : 0.08, ripe ? 0.19 : 0.09);
-                    if (ripe) put(G.leaf, 0x8cc865, x, y0 + 0.2, z, -1.2, r, 0, 0.12, 0.02, 0.08);
-                } else if (k === 'tom') {
-                    const h = ripe ? 1.0 : 0.6;
-                    put(G.cyl, 0x8a6a45, x + 0.12, y0 + h / 2, z, 0, 0, 0, 0.014, h + 0.1, 0.014);
-                    put(G.cyl, 0x5d8f3a, x, y0 + h * 0.4, z, 0, 0, 0.05, 0.016, h * 0.8, 0.016);
-                    for (let i = 0; i < (ripe ? 5 : 3); i++) put(G.ico, i % 2 ? 0x4c8f3a : 0x5a9e44, x + (rnd() - 0.5) * 0.18, y0 + 0.18 + i * h * 0.17, z + (rnd() - 0.5) * 0.18, rnd(), rnd() * 6, 0, 0.15, 0.12, 0.15);
-                    if (ripe) [0xe0301e, 0xd92a1a, 0xe63c22, 0xf08a24, 0xe0301e, 0x8cc04a].forEach((cl, i) => { const a = r + i * 1.1; put(G.sph, cl, x + Math.sin(a) * 0.15, y0 + 0.25 + (i % 3) * 0.2, z + Math.cos(a) * 0.15, 0, 0, 0, 0.058, 0.052, 0.058); });
-                } else if (k === 'corn') {
-                    const h = ripe ? 1.6 : 0.8;
-                    put(G.cyl, 0x7fae3e, x, y0 + h / 2, z, 0, 0, 0, 0.028, h, 0.028);
-                    for (let i = 0; i < (ripe ? 6 : 4); i++) put(G.leaf, i % 2 ? 0x6e9f36 : 0x86b84a, x, y0 + 0.15 + i * h * 0.13, z, -0.25, r + i * 2.3, 0, 0.045, 0.01, ripe ? 0.2 : 0.15);
+                    const n = ripe ? 9 : 7, s = (ripe ? 1 : 0.6) * sz;
+                    for (let i = 0; i < n; i++) leaf('oval', 0x3f7a36, 0x7fb05a, x, y0 + 0.02, z, r + i * 6.28 / n, 0.3 + rnd() * 0.25, 0.3 * s, 0.3 * s, 0.35);
                     if (ripe) {
-                        const cy = y0 + h * 0.55;
-                        put(G.cyl, 0xf2c94c, x + 0.07, cy, z, 0, r, 0.35, 0.05, 0.24, 0.05);
-                        put(G.cone, 0x9cc45a, x + 0.04, cy - 0.06, z, 0, r, 0.35, 0.06, 0.22, 0.06);
-                        put(G.cone, 0xd9c27a, x + 0.11, cy + 0.16, z, 0, r, 0.6, 0.02, 0.1, 0.02);
-                        for (let i = 0; i < 4; i++) put(G.cone, 0xd8c07a, x, y0 + h + 0.08, z, -0.5, r + i * 1.57, 0, 0.012, 0.22, 0.012);
+                        for (let i = 0; i < 7; i++) leaf('oval', 0x6fa452, 0xa9d07e, x, y0 + 0.03, z, r + i * 0.9 + 0.4, 0.95, 0.24, 0.23, -0.5);
+                        put(G.lumpy, 0xa6cc78, x, y0 + 0.14, z, 0, r, 0, 0.15, 0.13, 0.15);
+                    } else put(G.lumpy, 0xa9d27c, x, y0 + 0.06, z, 0, r, 0, 0.07, 0.06, 0.07);
+                } else if (k === 'tom') {
+                    const h = (ripe ? 1.0 : 0.6) * sz;
+                    put(G.cyl, 0x8a6a45, x + 0.1, y0 + h / 2 + 0.05, z + 0.02, 0, 0, 0, 0.013, h + 0.12, 0.013);
+                    put(G.stem, 0x5d8f3a, x, y0, z, 0, 0, 0.04, 0.014, h * 0.92, 0.014);
+                    const nb = ripe ? 10 : 6;
+                    for (let i = 0; i < nb; i++) {
+                        const a = r + i * 2.4, by = y0 + 0.08 + i / nb * h * 0.88, bl = 0.2 + rnd() * 0.08, t = stem(G.stem, 0x5d8f3a, x, by, z, a, 0.3 + rnd() * 0.4, bl, 0.007);
+                        leaf('oval', 0x386f2c, 0x5f9e44, t[0], t[1], t[2], a, -0.15, 0.1, 0.13, 0.3);
+                        [0.35, 0.7].forEach(u => [-1, 1].forEach(sd => leaf('oval', 0x386f2c, 0x5a9640, x + (t[0] - x) * u, by + (t[1] - by) * u, z + (t[2] - z) * u, a + sd * 1.2, 0.05, 0.08, 0.11, 0.35)));
+                    }
+                    if (ripe) [0xd92a1a, 0xe0301e, 0xc92416, 0xf08a24, 0xe63c22, 0x9cc456].forEach((cl, i) => {
+                        const a = r + i * 1.15, fx = x + Math.sin(a) * 0.13, fy = y0 + 0.22 + (i % 3) * 0.2, fz = z + Math.cos(a) * 0.13;
+                        put(G.sph, cl, fx, fy, fz, 0, 0, 0, 0.055, 0.05, 0.055);
+                        put(G.cone, 0x4a7d2e, fx, fy + 0.05, fz, Math.PI, a, 0, 0.035, 0.02, 0.035);
+                    });
+                    for (let i = 0; i < (ripe ? 3 : 2); i++) put(G.sph, 0xf2cf3a, x + Math.sin(r + i * 2) * 0.12, y0 + h * (0.55 + i * 0.12), z + Math.cos(r + i * 2) * 0.12, 0, 0, 0, 0.022, 0.012, 0.022);
+                } else if (k === 'corn') {
+                    const h = (ripe ? 1.65 : 0.8) * sz;
+                    put(G.tcyl, 0x7fa83e, x, y0 + h / 2, z, 0, 0, 0, 0.026, h, 0.026);
+                    for (let i = 0; i < (ripe ? 7 : 5); i++) leaf('strap', 0x5f8f2e, ripe && i < 2 ? 0xb9b26a : 0x8cbf4e, x, y0 + 0.12 + i * h * 0.12, z, r + i * Math.PI + (rnd() - 0.5) * 0.5, 0.75, 0.07, ripe ? 0.62 : 0.42, 0.9);
+                    if (ripe) {
+                        const cy = y0 + h * 0.52, ca = r + 0.8;
+                        put(G.lumpy, 0xf0c84a, x + Math.sin(ca) * 0.07, cy, z + Math.cos(ca) * 0.07, 0.35, ca, 0, 0.045, 0.13, 0.045);
+                        leaf('lance', 0x9cc45a, 0xd6d08a, x + Math.sin(ca) * 0.03, cy - 0.12, z + Math.cos(ca) * 0.03, ca, 1.2, 0.08, 0.26, -0.1);
+                        put(G.cone, 0x8a5a2a, x + Math.sin(ca) * 0.1, cy + 0.15, z + Math.cos(ca) * 0.1, -0.3, ca, 0, 0.025, 0.08, 0.025);
+                        for (let i = 0; i < 6; i++) leaf('strap', 0xcdb46a, 0xe2cf8a, x, y0 + h, z, r + i * 1.05, 1.1, 0.012, 0.25, 0.5);
                     }
                 } else if (k === 'yam') {
-                    const n = ripe ? 12 : 8;
-                    for (let i = 0; i < n; i++) put(G.leaf, ripe ? (i % 3 ? 0x5f8f3a : 0x7a6a3a) : 0x4c9a3e, x, y0 + 0.05 + (i % 3) * 0.035, z, -0.35 - (i % 3) * 0.2, r + i * 2.4, 0, 0.075, 0.012, ripe ? 0.09 : 0.07);
-                    if (ripe) { put(G.sph, 0x9b3d64, x + 0.1, 0.2, z + 0.12, 0, r, 0, 0.07, 0.045, 0.12); put(G.sph, 0x8a3358, x - 0.08, 0.19, z - 0.1, 0, r + 1, 0, 0.06, 0.04, 0.1); }
+                    const n = ripe ? 13 : 8;
+                    for (let i = 0; i < n; i++) {
+                        const a = r + i * 2.4, t = stem(G.stem, 0x6f7f3a, x, y0, z, a, 0.5 + rnd() * 0.5, 0.1 + rnd() * 0.08, 0.005);
+                        leaf('heart', ripe && i % 3 === 0 ? 0x5a4a3a : 0x3f7f32, ripe && i % 3 === 0 ? 0x7a5a6a : 0x5c9a45, t[0], t[1], t[2], a, 0.15, 0.13, 0.13, 0.2);
+                    }
+                    if (ripe) { put(G.lumpy, 0x9b3d64, x + 0.1, 0.2, z + 0.12, 0, r, 0, 0.07, 0.045, 0.13); put(G.lumpy, 0x8a3358, x - 0.08, 0.19, z - 0.1, 0, r + 1, 0, 0.06, 0.04, 0.11); }
                 } else if (k === 'mel') {
-                    const n = ripe ? 14 : 9, R = ripe ? 0.62 : 0.4;
-                    for (let i = 0; i < n; i++) { const a = r + i * 2.4, d = 0.12 + (i / n) * R; put(G.leaf, i % 2 ? 0x4f8f36 : 0x5f9f40, x + Math.sin(a) * d, y0 + 0.03, z + Math.cos(a) * d, -0.15, a + 1.2, 0, 0.1, 0.012, 0.08); }
-                    put(G.cyl, 0x6f9f40, x, y0 + 0.01, z, Math.PI / 2, r, 0, 0.01, R * 1.8, 0.01);
+                    const n = ripe ? 16 : 10, R = ripe ? 0.65 : 0.42;
+                    for (let i = 0; i < 3; i++) put(G.cyl, 0x6f9f40, x + Math.sin(r + i * 2.1) * R * 0.5, y0 + 0.01, z + Math.cos(r + i * 2.1) * R * 0.5, Math.PI / 2, r + i * 2.1, 0, 0.008, R, 0.008);
+                    for (let i = 0; i < n; i++) {
+                        const a = r + i * 2.4, d = 0.1 + (i / n) * R, bx = x + Math.sin(a) * d, bz = z + Math.cos(a) * d;
+                        const t = stem(G.stem, 0x6f9f40, bx, y0, bz, a + 1, 0.9, 0.08, 0.005);
+                        leaf('heart', 0x3d7a2e, 0x5f9a42, t[0], t[1], t[2], a + 1, 0.05, 0.2, 0.17, 0.15);
+                    }
+                    for (let i = 0; i < 2; i++) put(G.cone, 0xf2cf3a, x + Math.sin(r + i * 3) * 0.3, y0 + 0.12, z + Math.cos(r + i * 3) * 0.3, Math.PI, 0, 0, 0.035, 0.04, 0.035);
                     if (!ripe) put(G.sph, 0x3f7a2e, x + 0.18, y0 + 0.06, z + 0.1, 0, 0, 0, 0.11, 0.09, 0.13);
                 }
             });
@@ -19737,68 +19797,155 @@
         // ---- animals (body + a separately posed head)
         function fmChicken(kind) {
             const G = fmG(), B = fmParts(), H = fmParts(), rooster = kind === 'rooster';
-            const body = kind === 'brown' ? 0xa0612f : rooster ? 0xb8471e : 0xf4efe4, wing = kind === 'brown' ? 0x8a4f26 : rooster ? 0x7a2e14 : 0xe6dfd0;
-            B.put(G.sph, body, 0, 0.24, 0, 0, 0, 0, 0.15, 0.14, 0.2);
-            [-1, 1].forEach(s => B.put(G.sph, wing, s * 0.13, 0.25, -0.02, 0, 0, 0, 0.04, 0.09, 0.13));
-            if (rooster) for (let i = 0; i < 4; i++) B.put(G.leaf, i % 2 ? 0x1f4d3a : 0x2a1a12, 0, 0.3, -0.12, -0.9 - i * 0.18, Math.PI + (i - 1.5) * 0.18, 0, 0.04, 0.012, 0.13);
-            else B.put(G.cone, body, 0, 0.32, -0.16, -0.7, 0, 0, 0.07, 0.15, 0.04);
-            [-1, 1].forEach(s => { B.put(G.cyl, 0xe8a33a, s * 0.05, 0.06, 0, 0, 0, 0, 0.012, 0.13, 0.012); B.put(G.box, 0xe8a33a, s * 0.05, 0.005, 0.03, 0, 0, 0, 0.05, 0.01, 0.07); });
-            H.put(G.sph, body, 0, 0.05, 0.04, 0, 0, 0, 0.075, 0.08, 0.075);
-            H.put(G.box, 0xd62828, 0, 0.13, 0.03, 0, 0, 0, 0.02, rooster ? 0.08 : 0.05, rooster ? 0.1 : 0.07);
-            H.put(G.cone, 0xf0b13a, 0, 0.05, 0.13, Math.PI / 2, 0, 0, 0.025, 0.07, 0.025);
-            H.put(G.sph, 0xd62828, 0, -0.01, 0.09, 0, 0, 0, 0.02, rooster ? 0.05 : 0.03, 0.02);
-            [-1, 1].forEach(s => H.put(G.sph, 0x111111, s * 0.05, 0.07, 0.08, 0, 0, 0, 0.012, 0.012, 0.012));
-            const g = new THREE.Group(), b = new THREE.Mesh(B.geo(), G.vc), hp = new THREE.Group(), h = new THREE.Mesh(H.geo(), G.vc);
-            hp.position.set(0, 0.32, 0.13); hp.add(h); g.add(b, hp);
+            const body = kind === 'brown' ? 0xa0612f : rooster ? 0xb8471e : 0xf4efe4, wing = kind === 'brown' ? 0x7a4520 : rooster ? 0x6a2a12 : 0xe0d8c8, breast = kind === 'brown' ? 0xb8763e : rooster ? 0x2a1a12 : 0xfaf6ee;
+            B.put(G.sph, body, 0, 0.25, -0.02, -0.25, 0, 0, 0.14, 0.13, 0.19);
+            B.put(G.sph, breast, 0, 0.25, 0.1, 0, 0, 0, 0.12, 0.12, 0.1);
+            [-1, 1].forEach(s => B.leaf('oval', wing, body, s * 0.12, 0.3, 0.07, Math.PI + s * 0.12, -0.25, 0.14, 0.22, 0.1));
+            if (rooster) for (let i = 0; i < 5; i++) B.leaf('lance', i % 2 ? 0x1f4d3a : 0x15241a, 0x2f6a4a, 0, 0.33, -0.15, Math.PI + (i - 2) * 0.16, 0.9 - i * 0.05, 0.05, 0.3, 0.8);
+            else B.put(G.cone, body, 0, 0.34, -0.17, -0.75, 0, 0, 0.07, 0.16, 0.045);
+            [-1, 1].forEach(s => { B.put(G.sph, body, s * 0.05, 0.14, 0, 0, 0, 0, 0.04, 0.05, 0.045); B.put(G.cyl, 0xe8a33a, s * 0.05, 0.06, 0, 0, 0, 0, 0.011, 0.12, 0.011); [-0.5, 0, 0.5].forEach(a => B.put(G.box, 0xe8a33a, s * 0.05 + Math.sin(a) * 0.03, 0.005, 0.03, 0, a, 0, 0.012, 0.008, 0.07)); });
+            H.put(G.sph, body, 0, 0.05, 0.04, 0, 0, 0, 0.07, 0.075, 0.075);
+            H.put(G.box, 0xd62828, 0, 0.12, 0.03, 0, 0, 0, 0.018, rooster ? 0.08 : 0.045, rooster ? 0.11 : 0.07);
+            H.put(G.cone, 0xe0a030, 0, 0.045, 0.125, Math.PI / 2, 0, 0, 0.022, 0.065, 0.02);
+            H.put(G.sph, 0xd62828, 0, -0.015, 0.09, 0, 0, 0, 0.018, rooster ? 0.05 : 0.03, 0.018);
+            [-1, 1].forEach(s => H.put(G.sph, 0x111111, s * 0.048, 0.07, 0.08, 0, 0, 0, 0.012, 0.012, 0.012));
+            const g = new THREE.Group(), b = new THREE.Mesh(B.geo(), G.vcLeaf), hp = new THREE.Group(), h = new THREE.Mesh(H.geo(), G.vc);
+            hp.position.set(0, 0.33, 0.13); hp.add(h); g.add(b, hp);
             if (rooster) g.scale.setScalar(1.25);
             return { g, head: hp, parts: [b, h] };
         }
+        // a two-part leg with a knee and a hoof
+        function fmLeg(P, col, hoof, x, z, top, r) {
+            const G = fmG(), knee = top * 0.48;
+            P.put(G.leg, col, x, (top + knee) / 2, z, 0, 0, 0, r, top - knee, r);
+            P.put(G.sph, col, x, knee, z, 0, 0, 0, r * 0.75, r * 0.9, r * 0.8);
+            P.put(G.leg, col, x, knee / 2 + 0.02, z, 0, 0, 0, r * 0.55, knee - 0.02, r * 0.55);
+            P.put(G.leg, hoof, x, 0.025, z + r * 0.1, 0, 0, 0, r * 0.65, 0.05, r * 0.75);
+        }
         function fmGoat(brown) {
-            const G = fmG(), B = fmParts(), H = fmParts(), c = brown ? 0x8a6a4a : 0xf2eee6, leg = brown ? 0x6b5038 : 0xd9d2c4;
-            B.put(G.sph, c, 0, 0.62, 0, 0, 0, 0, 0.22, 0.22, 0.38);
-            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => { B.put(G.cyl, leg, sx * 0.12, 0.25, sz * 0.24, 0, 0, 0, 0.035, 0.5, 0.035); B.put(G.cyl, 0x3a3028, sx * 0.12, 0.02, sz * 0.24, 0, 0, 0, 0.037, 0.04, 0.037); });
-            B.put(G.cone, c, 0, 0.8, -0.36, -0.5, 0, 0, 0.04, 0.12, 0.03);
-            B.put(G.sph, 0xf0b8b0, 0, 0.42, -0.14, 0, 0, 0, 0.07, 0.05, 0.07);
-            H.put(G.cyl, c, 0, -0.02, 0.02, 0.6, 0, 0, 0.08, 0.22, 0.08);
-            H.put(G.sph, c, 0, 0.1, 0.14, 0.5, 0, 0, 0.09, 0.1, 0.16);
-            H.put(G.sph, 0x3a3028, 0, 0.02, 0.27, 0.5, 0, 0, 0.05, 0.04, 0.03);
-            [-1, 1].forEach(s => { H.put(G.leaf, c, s * 0.08, 0.13, 0.08, 0.2, s * 1.9, 0, 0.035, 0.012, 0.06); H.put(G.cone, 0x6b5a48, s * 0.04, 0.24, 0.06, -0.7, s * 0.2, 0, 0.025, 0.16, 0.025); H.put(G.sph, 0x111111, s * 0.075, 0.14, 0.2, 0, 0, 0, 0.015, 0.015, 0.015); });
-            H.put(G.cone, brown ? 0x4a3828 : 0xe8e2d6, 0, -0.06, 0.22, Math.PI, 0, 0, 0.03, 0.1, 0.03);
-            const g = new THREE.Group(), b = new THREE.Mesh(B.geo(), G.vc), hp = new THREE.Group(), h = new THREE.Mesh(H.geo(), G.vc);
-            hp.position.set(0, 0.78, 0.32); hp.add(h); g.add(b, hp);
+            const G = fmG(), B = fmParts(), H = fmParts(), c = brown ? 0x8a6242 : 0xeeeae0, belly = brown ? 0x6e4e34 : 0xd8d2c4, dark = 0x2e2620;
+            B.put(G.sph, c, 0, 0.56, 0, 0, 0, 0, 0.17, 0.19, 0.32);
+            B.put(G.sph, c, 0, 0.56, 0.2, 0, 0, 0, 0.16, 0.19, 0.15);
+            B.put(G.sph, c, 0, 0.58, -0.22, 0, 0, 0, 0.15, 0.17, 0.14);
+            B.put(G.sph, belly, 0, 0.47, 0, 0, 0, 0, 0.15, 0.12, 0.24);
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => fmLeg(B, sz > 0 ? c : belly, dark, sx * 0.09, sz * 0.21, 0.5, 0.042));
+            B.put(G.cone, c, 0, 0.7, -0.34, -0.9, 0, 0, 0.03, 0.1, 0.025);
+            B.put(G.sph, 0xe8b0a6, 0, 0.4, -0.13, 0, 0, 0, 0.05, 0.04, 0.05);
+            B.put(G.tcyl, c, 0, 0.66, 0.31, 0.65, 0, 0, 0.065, 0.22, 0.075);
+            H.put(G.sph, c, 0, 0.06, 0.06, 0.55, 0, 0, 0.075, 0.085, 0.12);
+            H.put(G.sph, c, 0, -0.03, 0.16, 0.75, 0, 0, 0.05, 0.055, 0.08);
+            H.put(G.sph, dark, 0, -0.06, 0.22, 0, 0, 0, 0.035, 0.025, 0.02);
+            [-1, 1].forEach(s => {
+                H.leaf('oval', c, belly, s * 0.06, 0.08, 0.02, s * 1.75, -0.15, 0.05, 0.11, 0.15);
+                H.put(G.sph, 0x1a1a1a, s * 0.06, 0.08, 0.1, 0, 0, 0, 0.013, 0.013, 0.013);
+                H.put(fmTube([[s * 0.03, 0.12, 0.02], [s * 0.05, 0.2, -0.04], [s * 0.07, 0.22, -0.14], [s * 0.08, 0.17, -0.2]], 0.022, 0.005, 8), 0x6b5a48, 0, 0, 0);
+            });
+            H.put(G.cone, brown ? 0x3a2818 : 0xdcd6c8, 0, -0.1, 0.17, Math.PI - 0.3, 0, 0, 0.022, 0.09, 0.022);
+            const g = new THREE.Group(), b = new THREE.Mesh(B.geo(), G.vc), hp = new THREE.Group(), h = new THREE.Mesh(H.geo(), G.vcLeaf);
+            hp.position.set(0, 0.76, 0.4); hp.add(h); g.add(b, hp);
             return { g, head: hp, parts: [b, h] };
         }
         function fmPig(black) {
-            const G = fmG(), B = fmParts(), c = black ? 0x2e2a28 : 0xf0b3a8, sn = black ? 0x4a403c : 0xe8948a;
-            B.put(G.sph, c, 0, 0.38, 0, 0, 0, 0, 0.3, 0.27, 0.45);
-            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => B.put(G.cyl, c, sx * 0.15, 0.12, sz * 0.26, 0, 0, 0, 0.055, 0.25, 0.055));
-            B.put(G.sph, c, 0, 0.42, 0.36, 0, 0, 0, 0.2, 0.19, 0.18);
-            B.put(G.cyl, sn, 0, 0.38, 0.52, Math.PI / 2, 0, 0, 0.085, 0.08, 0.07);
-            [-1, 1].forEach(s => { B.put(G.sph, 0x222222, s * 0.03, 0.38, 0.565, 0, 0, 0, 0.015, 0.02, 0.01); B.put(G.cone, c, s * 0.12, 0.6, 0.36, 0.6, 0, s * 0.4, 0.07, 0.14, 0.035); B.put(G.sph, 0x111111, s * 0.09, 0.48, 0.5, 0, 0, 0, 0.018, 0.018, 0.018); });
-            B.put(G.sph, c, 0, 0.45, -0.46, 0, 0, 0, 0.03, 0.03, 0.05);
-            const g = new THREE.Group(), b = new THREE.Mesh(B.geo(), G.vc); g.add(b);
+            const G = fmG(), B = fmParts(), c = black ? 0x2a2624 : 0xeeb0a2, sn = black ? 0x48403b : 0xe2908a, dark = 0x2a201c;
+            B.put(G.sph, c, 0, 0.36, 0, 0, 0, 0, 0.26, 0.24, 0.44);
+            B.put(G.sph, c, 0, 0.3, 0.02, 0, 0, 0, 0.24, 0.2, 0.36);
+            B.put(G.sph, c, 0, 0.38, -0.26, 0, 0, 0, 0.24, 0.23, 0.2);
+            B.put(G.sph, c, 0, 0.4, 0.28, 0, 0, 0, 0.21, 0.22, 0.17);
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => fmLeg(B, c, dark, sx * 0.14, sz * 0.25, 0.26, 0.06));
+            B.put(G.sph, c, 0, 0.4, 0.43, 0.1, 0, 0, 0.16, 0.15, 0.17);
+            B.put(G.tcyl, sn, 0, 0.36, 0.58, Math.PI / 2 + 0.15, 0, 0, 0.075, 0.1, 0.065);
+            [-1, 1].forEach(s => {
+                B.put(G.sph, 0x1a1210, s * 0.025, 0.355, 0.635, 0, 0, 0, 0.014, 0.018, 0.008);
+                B.put(G.sph, 0x111111, s * 0.08, 0.46, 0.54, 0, 0, 0, 0.014, 0.014, 0.014);
+                B.leaf('oval', c, sn, s * 0.09, 0.53, 0.42, s * 0.5, black ? -0.6 : 0.35, 0.12, 0.14, black ? 0.25 : 0.1);
+            });
+            B.put(fmTube([[0, 0.42, -0.45], [0.04, 0.47, -0.5], [0.0, 0.5, -0.53], [-0.03, 0.46, -0.52], [0.0, 0.44, -0.5]], 0.012, 0.005, 10), c, 0, 0, 0);
+            const g = new THREE.Group(), b = new THREE.Mesh(B.geo(), G.vcLeaf); g.add(b);
             return { g, parts: [b] };
         }
         function fmBuffalo() {
-            const G = fmG(), B = fmParts(), H = fmParts(), c = 0x4a4540;
-            B.put(G.sph, c, 0, 1.05, 0, 0, 0, 0, 0.6, 0.55, 1.0);
-            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => B.put(G.cyl, c, sx * 0.33, 0.4, sz * 0.62, 0, 0, 0, 0.11, 0.85, 0.11));
-            B.put(G.cyl, 0x3a3530, 0, 0.8, -0.98, 0.25, 0, 0, 0.025, 0.7, 0.025);
-            B.put(G.sph, 0x2a2622, 0, 0.47, -1.07, 0, 0, 0, 0.05, 0.09, 0.05);
+            const G = fmG(), B = fmParts(), H = fmParts(), c = 0x46423d, belly = 0x5a544c, dark = 0x22201d;
+            B.put(G.sph, c, 0, 1.05, -0.05, 0, 0, 0, 0.5, 0.5, 0.9);
+            B.put(G.sph, c, 0, 1.22, 0.42, 0, 0, 0, 0.45, 0.42, 0.45);
+            B.put(G.sph, c, 0, 1.08, -0.6, 0, 0, 0, 0.46, 0.45, 0.42);
+            B.put(G.sph, belly, 0, 0.88, 0, 0, 0, 0, 0.44, 0.34, 0.62);
+            B.put(G.sph, belly, 0, 0.92, 0.75, 0, 0, 0, 0.18, 0.3, 0.2);
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => fmLeg(B, c, dark, sx * 0.3, sz * 0.58 - 0.04, 0.9, 0.13));
+            B.put(fmTube([[0, 1.25, -0.95], [0, 1.05, -1.05], [0.02, 0.75, -1.08], [0.03, 0.55, -1.06]], 0.035, 0.018, 8), c, 0, 0, 0);
+            B.put(G.sph, dark, 0.03, 0.5, -1.06, 0, 0, 0, 0.045, 0.1, 0.045);
             // an egret riding on its back
-            B.put(G.sph, 0xfafafa, 0.05, 1.68, -0.2, 0, 0, 0, 0.09, 0.08, 0.15);
-            B.put(G.cyl, 0xfafafa, 0.05, 1.8, -0.08, -0.4, 0, 0, 0.02, 0.18, 0.02);
-            B.put(G.sph, 0xfafafa, 0.05, 1.9, -0.03, 0, 0, 0, 0.04, 0.04, 0.05);
-            B.put(G.cone, 0xf0b13a, 0.05, 1.9, 0.05, Math.PI / 2, 0, 0, 0.012, 0.1, 0.012);
-            [-1, 1].forEach(s => B.put(G.cyl, 0x222222, 0.05 + s * 0.03, 1.56, -0.2, 0, 0, 0, 0.008, 0.12, 0.008));
-            H.put(G.sph, c, 0, -0.08, 0.22, 0.35, 0, 0, 0.24, 0.26, 0.42);
-            H.put(G.sph, 0x6a625a, 0, -0.24, 0.55, 0.35, 0, 0, 0.17, 0.14, 0.12);
-            [-1, 1].forEach(s => { H.put(G.sph, 0x111111, s * 0.17, 0.0, 0.38, 0, 0, 0, 0.03, 0.03, 0.03); H.put(G.leaf, c, s * 0.22, 0.02, 0.12, 0.1, s * 1.7, 0, 0.06, 0.02, 0.11); });
-            const horn = new THREE.TorusGeometry(0.42, 0.055, 6, 14, Math.PI);
-            H.put(horn, 0x3a342e, 0, 0.14, 0.32, -Math.PI / 2 + 0.35, 0, 0, 1, 1, 1);
-            const g = new THREE.Group(), b = new THREE.Mesh(B.geo(), G.vc), hp = new THREE.Group(), h = new THREE.Mesh(H.geo(), G.vc);
-            hp.position.set(0, 1.25, 0.9); hp.add(h); g.add(b, hp);
+            B.put(G.sph, 0xfafafa, 0.05, 1.7, -0.15, 0, 0, 0, 0.08, 0.075, 0.15);
+            B.put(fmTube([[0.05, 1.74, -0.04], [0.05, 1.86, 0.0], [0.05, 1.9, 0.05]], 0.022, 0.016, 6), 0xfafafa, 0, 0, 0);
+            B.put(G.sph, 0xfafafa, 0.05, 1.92, 0.06, 0, 0, 0, 0.035, 0.035, 0.045);
+            B.put(G.cone, 0xf0b13a, 0.05, 1.92, 0.14, Math.PI / 2, 0, 0, 0.01, 0.1, 0.01);
+            [-1, 1].forEach(s => B.put(G.cyl, 0x222222, 0.05 + s * 0.03, 1.6, -0.15, 0, 0, 0, 0.007, 0.12, 0.007));
+            H.put(G.tcyl, c, 0, -0.06, -0.05, 1.25, 0, 0, 0.22, 0.4, 0.25);
+            H.put(G.sph, c, 0, -0.08, 0.28, 0.5, 0, 0, 0.19, 0.2, 0.34);
+            H.put(G.sph, 0x5e5850, 0, -0.27, 0.56, 0.5, 0, 0, 0.15, 0.13, 0.12);
+            [-1, 1].forEach(s => {
+                H.put(G.sph, 0x111111, s * 0.06, -0.3, 0.66, 0, 0, 0, 0.022, 0.016, 0.012);
+                H.put(G.sph, 0x111111, s * 0.155, 0.0, 0.38, 0, 0, 0, 0.026, 0.026, 0.026);
+                H.leaf('oval', c, 0x6e665e, s * 0.17, 0.02, 0.14, s * 1.7, -0.2, 0.09, 0.17, 0.12);
+                H.put(fmTube([[s * 0.1, 0.12, 0.2], [s * 0.38, 0.16, 0.12], [s * 0.6, 0.26, -0.08], [s * 0.66, 0.42, -0.32], [s * 0.55, 0.54, -0.48]], 0.1, 0.02, 14), 0x3a352f, 0, 0, 0);
+            });
+            const g = new THREE.Group(), b = new THREE.Mesh(B.geo(), G.vc), hp = new THREE.Group(), h = new THREE.Mesh(H.geo(), G.vcLeaf);
+            hp.position.set(0, 1.28, 0.82); hp.add(h); g.add(b, hp);
             return { g, head: hp, parts: [b, h] };
+        }
+        // paddy water + rice, dirt yards, soil ridges, weed tufts
+        function farmDressing(g) {
+            const G = fmG(), VM = villageMats();
+            // the buffalo's rice paddy: earth bunds, rows of rice clumps, a sheet of shallow water
+            const PX = -38, PZ = 197, PW = 28, PD = 18;
+            const bund = fmParts();
+            [[0, -PD / 2, PW + 0.6, 0.6], [0, PD / 2, PW + 0.6, 0.6], [-PW / 2, 0, 0.6, PD], [PW / 2, 0, 0.6, PD]].forEach(([dx, dz, w, d]) => bund.put(G.box, 0x7a6a4a, PX + dx, 0.08, PZ + dz, 0, 0, 0, w, 0.18, d));
+            const bm = new THREE.Mesh(bund.geo(), G.vc); bm.receiveShadow = true; g.add(bm);
+            const mud = new THREE.Mesh(new THREE.PlaneGeometry(PW - 0.4, PD - 0.4), new THREE.MeshStandardMaterial({ color: 0x4f4632, roughness: 0.95 })); mud.rotation.x = -Math.PI / 2; mud.position.set(PX, 0.016, PZ); mud.receiveShadow = true; g.add(mud);
+            const wat = new THREE.Mesh(new THREE.PlaneGeometry(PW - 0.4, PD - 0.4), new THREE.MeshStandardMaterial({ color: 0x6d8a86, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.55, envMapIntensity: 1.3 }));
+            wat.rotation.x = -Math.PI / 2; wat.position.set(PX, 0.07, PZ); wat.renderOrder = 1; wat.userData.noMerge = true; g.add(wat);
+            const rice = fmParts();
+            for (let i = 0; i < 7; i++) rice.leaf('strap', 0x5c8f34, 0x9cc65a, 0, 0, 0, i * 0.9, 1.05 + (i % 3) * 0.12, 0.03, 0.32 + (i % 2) * 0.08, 0.35);
+            const rg = rice.geo(), spots = [];
+            let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+            for (let x = PX - PW / 2 + 0.8; x < PX + PW / 2 - 0.6; x += 0.55) for (let z = PZ - PD / 2 + 0.8; z < PZ + PD / 2 - 0.6; z += 0.45) if (Math.hypot(x + 38, z - 196) > 2.2) spots.push([x + (rnd() - 0.5) * 0.06, z + (rnd() - 0.5) * 0.06]);
+            const rim = new THREE.InstancedMesh(rg, G.vcLeaf, spots.length), d0 = new THREE.Object3D();
+            spots.forEach(([x, z], i) => { d0.position.set(x, 0.02, z); d0.rotation.set(0, rnd() * 6.28, 0); const s = 0.85 + rnd() * 0.3; d0.scale.set(s, s, s); d0.updateMatrix(); rim.setMatrixAt(i, d0.matrix); });
+            g.add(rim);
+            // trampled dirt in the yards
+            const dirt = (x0, x1, z0, z1, col) => {
+                const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+                x.fillStyle = col; x.fillRect(0, 0, 128, 128);
+                for (let i = 0; i < 1400; i++) { x.fillStyle = Math.random() < 0.55 ? `rgba(50,36,22,${Math.random() * 0.3})` : `rgba(210,190,150,${Math.random() * 0.25})`; x.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2.5, 1 + Math.random() * 2.5); }
+                for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(110,140,70,${0.3 + Math.random() * 0.4})`; x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 0, 7); x.fill(); }
+                const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set((x1 - x0) / 4, (z1 - z0) / 4);
+                const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: t, roughness: 0.97 })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2); m.receiveShadow = true; g.add(m);
+            };
+            dirt(-57.9, -50.1, 169.9, 177.7, '#8a7252');
+            dirt(-57.9, -50.1, 180.7, 187.3, '#86804f');
+            dirt(-76.4, -66.1, 182.9, 190.1, '#6e5a40');
+            // weeds and grass tufts along the fences, the plot frames and the field edges
+            const tuft = fmParts();
+            for (let i = 0; i < 9; i++) tuft.leaf('strap', 0x4f7a30, i % 3 ? 0x9cb85a : 0xb8b070, 0, 0, 0, i * 0.7, 0.9 + (i % 3) * 0.2, 0.035, 0.22 + (i % 4) * 0.05, 0.5);
+            const tg = tuft.geo(), tp = [];
+            const line = (ax, az, bx, bz, n) => { for (let k = 0; k < n; k++) { const u = rnd(); tp.push([ax + (bx - ax) * u + (rnd() - 0.5) * 0.5, az + (bz - az) * u + (rnd() - 0.5) * 0.5]); } };
+            [[-58, -50, 169.8, 177.8], [-58, -50, 180.6, 187.4], [-76.5, -66, 182.8, 190.2]].forEach(([x0, x1, z0, z1]) => { line(x0 - 0.35, z0 - 0.35, x1 + 0.35, z0 - 0.35, 14); line(x0 - 0.35, z1 + 0.35, x1 + 0.35, z1 + 0.35, 14); line(x0 - 0.35, z0, x0 - 0.35, z1, 12); line(x1 + 0.35, z0, x1 + 0.35, z1, 12); });
+            FARM.plotPos.forEach(pp => { line(pp.x - 1.5, pp.z - 1.95, pp.x + 1.5, pp.z - 1.95, 4); line(pp.x - 1.5, pp.z + 1.95, pp.x + 1.5, pp.z + 1.95, 4); });
+            for (let k = 0; k < 260; k++) { const x = FARM.x0 + 6 + rnd() * (FARM.x1 - FARM.x0 - 6), z = RIVER.farZ + 1 + rnd() * 38; if (Math.abs(x + 62) > 1.5 && Math.abs(z - 179.2) > 1.2 && !farmBlocked(x, z) && !(x > -53 && z > 187.5)) tp.push([x, z]); }
+            const tim = new THREE.InstancedMesh(tg, G.vcLeaf, tp.length);
+            tp.forEach(([x, z], i) => { d0.position.set(x, 0, z); d0.rotation.set(0, rnd() * 6.28, 0); const s = 0.6 + rnd() * 0.8; d0.scale.set(s, s * (0.8 + rnd() * 0.5), s); d0.updateMatrix(); tim.setMatrixAt(i, d0.matrix); });
+            g.add(tim);
+        }
+        // two raised earth ridges with clods for a plot (shared by every plot, tinted per plot when watered)
+        function fmRidgeGeo() {
+            if (fmRidgeGeo.g) return fmRidgeGeo.g;
+            const G = fmG(), P = fmParts(); let sd = 9; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+            const half = new THREE.CylinderGeometry(1, 1, 1, 12, 1, false, Math.PI / 2, Math.PI);
+            [-0.6, 0.6].forEach(x => {
+                P.put(half, 0x5a3e2a, x, 0.11, 0, Math.PI / 2, 0, 0, 0.38, 3.3, 0.09);
+                for (let k = 0; k < 26; k++) P.put(G.clod, rnd() < 0.5 ? 0x4a3322 : 0x6e5038, x + (rnd() - 0.5) * 0.6, 0.13 + rnd() * 0.05, (rnd() - 0.5) * 3.2, rnd() * 3, rnd() * 3, 0, 0.025 + rnd() * 0.03, 0.02, 0.03);
+            });
+            for (let k = 0; k < 14; k++) P.put(G.cyl, 0xc9ae6a, (rnd() - 0.5) * 2.2, 0.185, (rnd() - 0.5) * 3.3, Math.PI / 2, rnd() * 6, 0, 0.004, 0.12 + rnd() * 0.15, 0.004);
+            return (fmRidgeGeo.g = P.geo());
         }
 
         function buildFarm(goldMat) {
@@ -19851,14 +19998,15 @@
             const melonM = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(melonC), roughness: 0.4 }), melonGeo = new THREE.SphereGeometry(0.3, 18, 12);
             FARM.plotPos.forEach((pp, i) => {
                 const soilM = new THREE.MeshStandardMaterial({ map: soilT, roughness: 0.95 });
-                const soil = mesh(new THREE.BoxGeometry(2.6, 0.18, 3.6), soilM, pp.x, 0.09, pp.z);
+                const soil = mesh(new THREE.BoxGeometry(2.6, 0.12, 3.6), soilM, pp.x, 0.06, pp.z);
+                const ridgeM = G.vc.clone(), ridge = mesh(fmRidgeGeo(), ridgeM, pp.x, 0, pp.z);
                 [-1, 1].forEach(s => { frame.put(G.box, 0x7a5a3a, pp.x + s * 1.34, 0.1, pp.z, 0, 0, 0, 0.1, 0.22, 3.8); frame.put(G.box, 0x7a5a3a, pp.x, 0.1, pp.z + s * 1.85, 0, 0, 0, 2.6, 0.22, 0.1); });
-                const plant = mesh(fmPlotGeo('kxc', 0), G.vc, pp.x, 0, pp.z); plant.visible = false;
+                const plant = mesh(fmPlotGeo('kxc', 0), G.vcLeaf, pp.x, 0, pp.z); plant.visible = false;
                 const melons = [-0.85, 0.85].map(z => { const m = mesh(melonGeo, melonM, pp.x + 0.25, 0.42, pp.z + z, 0.4); m.scale.set(1, 0.85, 1.25); m.visible = false; return m; });
                 const tip = '🌱 菜園（點空地種菜、點菜澆水、成熟就收成）';
-                [soil, plant, ...melons].forEach(m => clickable(m, 'farmplot', tip, { plot: i }));
+                [soil, ridge, plant, ...melons].forEach(m => clickable(m, 'farmplot', tip, { plot: i }));
                 const lb = label(pp.x, 1.7, pp.z, '🟫 空地', () => farmPlot(i));
-                FARM.plots.push({ ...pp, soil, soilM, plant, melons, lb, key: '', wetT: 0 });
+                FARM.plots.push({ ...pp, soil, soilM, ridgeM, plant, melons, lb, key: '', wetT: 0 });
                 block(pp.x - 1.4, pp.x + 1.4, pp.z - 1.9, pp.z + 1.9);
             });
             mesh(frame.geo(), G.vc);
@@ -19897,7 +20045,7 @@
             const fence = (x0, x1, z0, z1, gapAt) => {
                 const side = (ax, az, bx, bz) => {
                     const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.1)), ry = Math.atan2(bx - ax, bz - az);
-                    for (let k = 0; k <= n; k++) fe.put(G.cyl, 0x6b4f35, ax + (bx - ax) * k / n, 0.45, az + (bz - az) * k / n, 0, 0, 0, 0.05, 0.9, 0.05);
+                    for (let k = 0; k <= n; k++) { const j = Math.sin((ax + k) * 12.3 + az * 3.1), hh = 0.86 + j * 0.08; fe.put(G.cyl, j > 0.3 ? 0x5a4430 : j < -0.4 ? 0x7a6448 : 0x6b4f35, ax + (bx - ax) * k / n, hh / 2, az + (bz - az) * k / n, j * 0.05, 0, Math.cos(j * 7) * 0.05, 0.05, hh, 0.05); }
                     [0.38, 0.75].forEach(y => fe.put(G.box, 0x9a7a52, (ax + bx) / 2, y, (az + bz) / 2, 0, ry, 0, 0.05, 0.08, L));
                 };
                 side(x0, z0, x1, z0); side(x1, z0, x1, z1); side(x1, z1, x0, z1); side(x0, z1, x0, z0);
@@ -19996,6 +20144,7 @@
             const dropGeo = new THREE.SphereGeometry(0.035, 6, 4);
             for (let k = 0; k < 28; k++) { const m = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color: 0x8fd3ff })); m.visible = false; g.add(m); FARM.drops.push({ m, t: 0, vx: 0, vy: 0, vz: 0 }); }
             FARM.henFeedT = 0;
+            try { farmDressing(g); } catch (e) { console.warn('farm dressing', e); }
             farmRefreshAll();
         }
 
@@ -20252,7 +20401,7 @@
                 bf.head.rotation.x = FARM.bufPat > 0 ? -0.25 + Math.sin(t * 3) * 0.05 : 0.45 + Math.sin(t * 0.5) * 0.12;
                 bf.head.rotation.y = FARM.bufPat > 0 ? Math.sin(t * 2.5) * 0.25 : 0;
             }
-            FARM.plots.forEach(P => { if (P.wetT > 0) { P.wetT = Math.max(0, P.wetT - dt); P.soilM.color.setScalar(1 - Math.min(1, P.wetT / 2) * 0.35); } });
+            FARM.plots.forEach(P => { if (P.wetT > 0) { P.wetT = Math.max(0, P.wetT - dt); const k = 1 - Math.min(1, P.wetT / 2) * 0.35; P.soilM.color.setScalar(k); P.ridgeM.color.setScalar(k); } });
             FARM.drops.forEach(d => {
                 if (!d.m.visible) return;
                 d.t += dt; d.vy -= dt * 4.5;
