@@ -374,6 +374,9 @@
                 <button onclick="selectOfferingItem('eggs', '🥚 下壇金虎爺・招財生雞蛋盤')" class="w-full py-2.5 px-3 bg-black/40 hover:bg-amber-900/45 border border-amber-300/40 rounded-xl text-xs text-amber-100 font-bold flex items-center gap-2">
                     <span>🐯</span> <span>下壇金虎爺・專屬招財生雞蛋盤</span>
                 </button>
+                <button onclick="selectOfferingItem('farm', '🧺 自家問心農場收成的蔬果')" class="w-full py-2.5 px-3 bg-black/40 hover:bg-lime-900/45 border border-lime-300/40 rounded-xl text-xs text-lime-100 font-bold flex items-center gap-2">
+                    <span>🧺</span> <span>自家農場收成・親手種的蔬果</span><span id="offerFarmCount" class="ml-auto text-[10px] text-lime-300 font-normal"></span>
+                </button>
             </div>
         </div>
     </div>
@@ -9885,6 +9888,16 @@
         function zhaitangInteract(type) {
             if (type === 'zhaitang') { moveCameraPreset('zhaitang'); showToast('🍚 齋堂今日素齋：' + ZHAITANG_MENU.slice(0, 4).join('、') + '……隨喜用齋，惜福感恩。'); }
             else if (type === 'zhaitang_kitchen') {
+                const FS = typeof FARM !== 'undefined' && FARM.st, own = FS ? ['tom', 'cab', 'kxc', 'corn', 'yam', 'mel'].filter(k => FS.inv[k] > 0) : [];
+                if (own.length) {
+                    const k = own[(Math.random() * own.length) | 0], C = FARM_CROP[k], d = FARM_DISH[k];
+                    FS.inv[k]--; FS.stats.cook++; farmSave(); try { farmRefreshAll(); } catch (e) {}
+                    playTempleBellSound(660);
+                    if (ZHAITANG.steamAt) ZHAITANG.steamAt.slice(0, 1).forEach(p => addSmokeEmitter(p.x, SIDE_HALL_FLOOR + 1.6, p.z, 3, 0.4, 1.2, 0xffffff, 0.25));
+                    ZHAITANG.dish = d;
+                    showToast(`🍲 師姐用你在問心農場種的${C.e}${C.name}，煮了一份「${d}」！點餐桌就可以坐下來吃。`);
+                    return;
+                }
                 const d = ZHAITANG_MENU[(Math.random() * ZHAITANG_MENU.length) | 0];
                 playTempleBellSound(660);
                 if (ZHAITANG.steamAt) ZHAITANG.steamAt.slice(0, 1).forEach(p => addSmokeEmitter(p.x, SIDE_HALL_FLOOR + 1.6, p.z, 3, 0.4, 1.2, 0xffffff, 0.25));
@@ -12226,7 +12239,7 @@
             bell: '敲響了祈福鐘 🔔', drum: '擊響了鼓樓大鼓 🥁', fireworks: '施放了煙火 🎆', firecracker: '點燃了鞭炮 🧨',
             incense: '插香參拜 🙏', bow: '合掌參拜 🙏', kowtow: '行三跪九叩大禮 🙇', meditate: '盤腿打坐 🪷', chant: '念經持咒 📖',
             futian: '在福田池投幣許願 🪙', fortune: '在算命館問事 🔮', xiaoren: '在打小人區化解是非 👡', lantern: '點亮了一盞光明燈 🏮', jinlu: '在金爐補財庫 🔥', koi: '在觀音蓮池餵錦鯉 🐟', tigercave: '在黑虎將軍洞參拜 🐯', yufo: '在浴佛檯灌沐太子像 🪷', longquan: '在龍泉裝了一瓶龍泉水 🐉', lqdrink: '喝了一口龍泉水 🥤', vhome: '在問心村蓋好了自己的家 🏡', vdecor: '把自己的家布置得更漂亮了 🪴', vmsg: '在鄰居的信箱留了言 📮', shengdan: '獻上壽桃為神明祝壽 🍑', tofu: '在問心夜市炸臭豆腐 🍢', tofubest: '炸臭豆腐刷新了最高分 🏆', mg_fish: '在夜市撈金魚 🐟', mg_balloon: '在夜市射氣球 🎯', mg_ring: '在夜市套圈圈 ⭕', mgbest: '在夜市小遊戲刷新了最高分 🏆', river: '在問心河畔釣魚 🎣', waterlantern: '在水燈亭放了一盞水燈 🪷', riverbest: '在河畔釣到大尾的，刷新最大尾紀錄 🏆', jiao: '在大殿擲筊請示 🌙', chant: '隨法師早晚課共修 🙏', wish: '在許願樹掛上許願牌 🌳', yuelaoshi: '摸了月老石繫紅線 💞', zhai: '在齋堂用齋 🍚',
-            farmplant: '在問心農場種菜 🌱', farmharvest: '在問心農場收成了 🧺', farmoffer: '向田頭土地公獻上收成 🙏'
+            farmplant: '在問心農場種菜 🌱', farmharvest: '在問心農場收成了 🧺', farmoffer: '向田頭土地公獻上收成 🙏', farmtemple: '用自家收成供奉神明 🧺'
         };
         function onNetAct(msg) {
             if (!msg || msg.sameTab || msg.kind !== 'viewer') return;
@@ -14527,6 +14540,7 @@
             try { buildNightMarketLane(); } catch (err) { console.warn('night market', err); }
             try { buildRiverside(goldMat); bindRiverHud(); buildWaterLanternPavilion(goldMat); } catch (err) { console.warn('riverside', err); }
             try { buildFarm(goldMat); } catch (err) { console.warn('farm', err); }
+            [RIVER.group, FARM.group].forEach(g => { if (g) fixInstBounds(g); });
             try { buildShengdan(); } catch (err) { console.warn('shengdan', err); }
             refreshLqChip();
             RESERVE_PLOTS.filter(pl => pl.key !== 'right').forEach(buildReservePlot);   // the right plot now holds the 龍泉 rockery   // the left plot now holds the 地藏殿
@@ -18750,6 +18764,22 @@
             return unblock(nx, Math.max(back, Math.min(front, nz)));
         }
 
+        // r128 culls an InstancedMesh by its geometry's own bounds at the mesh origin, not where its instances are:
+        // give each one bounds that cover all its instances (on a light copy of the geometry, so shared geometry is untouched)
+        function fixInstBounds(root) {
+            const m4 = new THREE.Matrix4(), v = new THREE.Vector3(), box = new THREE.Box3(), sph = new THREE.Sphere();
+            root.traverse(o => {
+                if (!o.isInstancedMesh || !o.count) return;
+                const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+                const bs = g.boundingSphere; let ms = 0; box.makeEmpty();
+                for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); v.copy(bs.center).applyMatrix4(m4); box.expandByPoint(v); ms = Math.max(ms, m4.getMaxScaleOnAxis()); }
+                box.getBoundingSphere(sph);
+                const g2 = new THREE.BufferGeometry(); g2.index = g.index;
+                Object.keys(g.attributes).forEach(k => g2.setAttribute(k, g.attributes[k])); g2.groups = g.groups;
+                g2.boundingSphere = new THREE.Sphere(sph.center.clone(), sph.radius + bs.radius * ms);
+                o.geometry = g2;
+            });
+        }
         function riverWaterTextures() {
             // normal map from a tiling field of soft ripples
             const N = 256, h = new Float32Array(N * N);
@@ -19219,6 +19249,9 @@
         function fmtFishW(g) { return g >= 1000 ? (g / 1000).toFixed(2) + ' 公斤' : g + ' 公克'; }
         function updateRiver(t, dt) {
             const R = RIVER; if (!R.group) return;
+            // the whole riverside (bank, pavilion, farm) lies behind the village: skip drawing it while the camera is down inside the temple grounds
+            const show = !camera || camera.position.z > GROUNDS.maxZ - 6 || camera.position.y > 30;   // inside the temple walls the river can't be seen
+            [R.group, FARM.group, WL.group].forEach(g => { if (g && g.visible !== show) g.visible = show; });
             // water drift, ripples, ducks, the odd jumping fish
             if (R.nrm) { R.nrm.offset.x = t * 0.012; R.nrm.offset.y = -t * 0.02; }
             R.ripples.forEach(r => { if (!r.m.visible) return; r.t += dt; const u = r.t / r.life; if (u >= 1) { r.m.visible = false; return; } const s = (0.15 + u * 1.1) * r.size; r.m.scale.set(s, 1, s); r.m.material.opacity = (1 - u) * 0.55; });
@@ -19607,6 +19640,7 @@
             { k: 'mel', name: '西瓜', e: '🍉', min: 20, n: 1, unit: '顆' }
         ];
         const FARM_CROP = Object.fromEntries(FARM_CROPS.map(c => [c.k, c]));
+        const FARM_DISH = { kxc: '清炒空心菜', cab: '香菇炒高麗菜', tom: '番茄豆腐湯', corn: '玉米濃湯', yam: '地瓜稀飯', mel: '冰鎮西瓜' };
         const FARM_ITEMS = Object.assign({ egg: { name: '雞蛋', e: '🥚', unit: '顆' }, milk: { name: '羊奶', e: '🥛', unit: '瓶' } }, FARM_CROP);
         const FARM_EGG_MS = 3 * 60000, FARM_MILK_MS = 4 * 60000;
         for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) FARM.plotPos.push({ x: -67 - c * 3.5, z: 171 + r * 4.5 });
@@ -19634,7 +19668,7 @@
             s.pig = { w: Math.max(60, Math.min(300, +pg.w || 60)), last: +pg.last || 0 };
             s.buf = { pats: +b.pats || 0 };
             s.stats = s.stats && typeof s.stats === 'object' ? s.stats : {};
-            ['harvest', 'offer', 'water'].forEach(k => { s.stats[k] = +s.stats[k] || 0; });
+            ['harvest', 'offer', 'water', 'temple', 'cook'].forEach(k => { s.stats[k] = +s.stats[k] || 0; });
             return s;
         }
         function farmSave() { try { localStorage.setItem('temple.farm', JSON.stringify(FARM.st)); } catch (e) {} }
@@ -19683,20 +19717,20 @@
             // a stem from (x,y,z) heading out at yaw a and elevation e; returns its tip
             const stem = (geo, color, x, y, z, a, e, len, r) => { put(geo, color, x, y, z, Math.PI / 2 - e, a, 0, r, len, r); return [x + Math.sin(a) * len * Math.cos(e), y + len * Math.sin(e), z + Math.cos(a) * len * Math.cos(e)]; };
             // a shaped, folded, drooping leaf blade pointing out at yaw a, elevation e
-            const leaf = (shape, color, tip, x, y, z, a, e, w, len, droop = 0.3) => put(fmLeafGeo(shape, droop), color, x, y, z, -e, a, 0, w, len, len, tip);
+            const leaf = (shape, color, tip, x, y, z, a, e, w, len, droop = 0.3, lo = false) => put(fmLeafGeo(shape, droop, lo), color, x, y, z, -e, a, 0, w, len, len, tip);
             return { put, stem, leaf, parts, geo: () => fmMerge(parts) };
         }
         // unit leaf: base at the origin, tip at z=1, full width 1; edges fold up a little and the tip droops
         const FM_LEAF = {};
-        function fmLeafGeo(shape, droop) {
-            const key = shape + Math.round(droop * 20); if (FM_LEAF[key]) return FM_LEAF[key];
-            const NS = 8, pos = [], idx = [];
+        function fmLeafGeo(shape, droop, lo) {
+            const key = shape + Math.round(droop * 20) + (lo ? 'lo' : ''); if (FM_LEAF[key]) return FM_LEAF[key];
+            const NS = lo ? 3 : 8, US = lo ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1], NU = US.length, pos = [], idx = [];
             const hw = t => shape === 'strap' ? 0.5 * Math.min(1, t * 6) * (1 - Math.pow(t, 4)) : shape === 'heart' ? 0.5 * Math.pow(Math.sin(Math.PI * (0.18 + 0.82 * t)), 0.75) * (t < 0.12 ? 0.6 + t * 3.3 : 1) : shape === 'oval' ? 0.5 * Math.pow(Math.sin(Math.PI * t), 0.6) : 0.5 * Math.pow(Math.sin(Math.PI * t), 0.9) * (1 - 0.35 * t);
             for (let i = 0; i <= NS; i++) {
                 const t = i / NS, w = Math.max(0.01, hw(t)), y = -droop * t * t;
-                [-1, -0.5, 0, 0.5, 1].forEach(u => pos.push(u * w, y + Math.abs(u) * w * 0.18 - (u === 0 ? 0.004 : 0), t + (Math.abs(u) === 1 ? -0.03 * Math.sin(Math.PI * t) : 0)));
+                US.forEach(u => pos.push(u * w, y + Math.abs(u) * w * 0.18 - (u === 0 ? 0.004 : 0), t + (Math.abs(u) === 1 ? -0.03 * Math.sin(Math.PI * t) : 0)));
             }
-            for (let i = 0; i < NS; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j, b = a + 5; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+            for (let i = 0; i < NS; i++) for (let j = 0; j < NU - 1; j++) { const a = i * NU + j, b = a + NU; idx.push(a, b, a + 1, a + 1, b, b + 1); }
             const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
             return (FM_LEAF[key] = g);
         }
@@ -19892,6 +19926,19 @@
             hp.position.set(0, 1.28, 0.82); hp.add(h); g.add(b, hp);
             return { g, head: hp, parts: [b, h] };
         }
+        // a harvested item, sized for an offering tray (origin at the bottom)
+        const FM_PRODUCE = {};
+        function fmProduceGeo(k) {
+            if (FM_PRODUCE[k]) return FM_PRODUCE[k];
+            const G = fmG(), P = fmParts(), put = P.put;
+            if (k === 'kxc') { for (let i = 0; i < 7; i++) { put(G.cyl, 0x9fcc68, (i - 3) * 0.012, 0.03, 0, Math.PI / 2, 0.1 * (i - 3), 0, 0.008, 0.2, 0.008); P.leaf('lance', 0x3f8a2e, 0x6db84a, (i - 3) * 0.015, 0.035, 0.09, (i - 3) * 0.15, 0.2, 0.05, 0.12, 0.2); } put(G.cyl, 0xc0392b, 0, 0.03, -0.03, Math.PI / 2, 0, Math.PI / 2, 0.025, 0.012, 0.025); }
+            else if (k === 'cab') { put(G.lumpy, 0xa6cc78, 0, 0.08, 0, 0, 0, 0, 0.09, 0.08, 0.09); for (let i = 0; i < 5; i++) P.leaf('oval', 0x5f9a4a, 0x9cc777, 0, 0.03, 0, i * 1.26, 0.7, 0.12, 0.11, -0.3); }
+            else if (k === 'tom') { [[0, 0], [0.06, 0.04], [-0.05, 0.05], [0.01, -0.06]].forEach(([x, z], i) => { put(G.sph, i === 3 ? 0xf08a24 : 0xd92a1a, x, 0.045 + (i === 0 ? 0.04 : 0), z, 0, 0, 0, 0.045, 0.04, 0.045); put(G.cone, 0x4a7d2e, x, 0.085 + (i === 0 ? 0.04 : 0), z, Math.PI, 0, 0, 0.025, 0.015, 0.025); }); }
+            else if (k === 'corn') { [-0.035, 0.035].forEach((x, i) => { put(G.lumpy, 0xf0c84a, x, 0.035 + i * 0.03, 0, Math.PI / 2, 0.2 * i, 0, 0.032, 0.11, 0.032); P.leaf('lance', 0x9cc45a, 0xd6d08a, x, 0.035, -0.08, 0, 0.05, 0.07, 0.16, -0.05); }); }
+            else if (k === 'yam') { [[0, 0, 0], [0.05, 0.02, 0.9], [-0.04, 0.03, -0.6]].forEach(([x, z, r], i) => put(G.lumpy, i ? 0x8a3358 : 0x9b3d64, x, 0.03 + i * 0.02, z, Math.PI / 2, r, 0, 0.032, 0.085, 0.028)); }
+            else if (k === 'mel') { put(G.sph, 0x2f6a2a, 0, 0.1, 0, 0, 0, 0, 0.12, 0.1, 0.14); for (let i = 0; i < 8; i++) put(G.box, 0x1a3f1c, Math.sin(i * 0.785) * 0.115, 0.1, Math.cos(i * 0.785) * 0.135, 0, i * 0.785, 0, 0.012, 0.17, 0.012); }
+            return (FM_PRODUCE[k] = P.geo());
+        }
         // paddy water + rice, dirt yards, soil ridges, weed tufts
         function farmDressing(g) {
             const G = fmG(), VM = villageMats();
@@ -19904,7 +19951,7 @@
             const wat = new THREE.Mesh(new THREE.PlaneGeometry(PW - 0.4, PD - 0.4), new THREE.MeshStandardMaterial({ color: 0x6d8a86, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.55, envMapIntensity: 1.3 }));
             wat.rotation.x = -Math.PI / 2; wat.position.set(PX, 0.07, PZ); wat.renderOrder = 1; wat.userData.noMerge = true; g.add(wat);
             const rice = fmParts();
-            for (let i = 0; i < 7; i++) rice.leaf('strap', 0x5c8f34, 0x9cc65a, 0, 0, 0, i * 0.9, 1.05 + (i % 3) * 0.12, 0.03, 0.32 + (i % 2) * 0.08, 0.35);
+            for (let i = 0; i < 5; i++) rice.leaf('strap', 0x5c8f34, 0x9cc65a, 0, 0, 0, i * 1.26, 1.05 + (i % 3) * 0.12, 0.035, 0.32 + (i % 2) * 0.08, 0.35, true);
             const rg = rice.geo(), spots = [];
             let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
             for (let x = PX - PW / 2 + 0.8; x < PX + PW / 2 - 0.6; x += 0.55) for (let z = PZ - PD / 2 + 0.8; z < PZ + PD / 2 - 0.6; z += 0.45) if (Math.hypot(x + 38, z - 196) > 2.2) spots.push([x + (rnd() - 0.5) * 0.06, z + (rnd() - 0.5) * 0.06]);
@@ -19925,7 +19972,7 @@
             dirt(-76.4, -66.1, 182.9, 190.1, '#6e5a40');
             // weeds and grass tufts along the fences, the plot frames and the field edges
             const tuft = fmParts();
-            for (let i = 0; i < 9; i++) tuft.leaf('strap', 0x4f7a30, i % 3 ? 0x9cb85a : 0xb8b070, 0, 0, 0, i * 0.7, 0.9 + (i % 3) * 0.2, 0.035, 0.22 + (i % 4) * 0.05, 0.5);
+            for (let i = 0; i < 6; i++) tuft.leaf('strap', 0x4f7a30, i % 3 ? 0x9cb85a : 0xb8b070, 0, 0, 0, i * 1.05, 0.9 + (i % 3) * 0.2, 0.04, 0.22 + (i % 4) * 0.05, 0.5, true);
             const tg = tuft.geo(), tp = [];
             const line = (ax, az, bx, bz, n) => { for (let k = 0; k < n; k++) { const u = rnd(); tp.push([ax + (bx - ax) * u + (rnd() - 0.5) * 0.5, az + (bz - az) * u + (rnd() - 0.5) * 0.5]); } };
             [[-58, -50, 169.8, 177.8], [-58, -50, 180.6, 187.4], [-76.5, -66, 182.8, 190.2]].forEach(([x0, x1, z0, z1]) => { line(x0 - 0.35, z0 - 0.35, x1 + 0.35, z0 - 0.35, 14); line(x0 - 0.35, z1 + 0.35, x1 + 0.35, z1 + 0.35, 14); line(x0 - 0.35, z0, x0 - 0.35, z1, 12); line(x1 + 0.35, z0, x1 + 0.35, z1, 12); });
@@ -20206,7 +20253,7 @@
                     const growing = S.plots.filter(p => p && fmProg(p, now) < 1).length, ripe = S.plots.filter(p => p && fmProg(p, now) >= 1).length;
                     inv.innerHTML = `<div class="text-[11px] text-amber-300 font-bold mb-1">🧺 倉庫</div><div class="grid grid-cols-2 gap-1">${items}</div>
                         <div class="text-[10px] text-stone-300 mt-1.5 leading-relaxed">收成 ${S.stats.harvest} 次・澆水 ${S.stats.water} 次・拜土地公 ${S.stats.offer} 次<br>菜園：${growing} 塊在長、${ripe} 塊可收成、${S.plots.filter(p => !p).length} 塊空地・豬 ${Math.round(S.pig.w)} 斤</div>
-                        <div class="text-[10px] text-stone-400 mt-1">收成可以拿去拜田頭土地公（全園加快生長），或倒進豬槽餵豬。</div>`;
+                        <div class="text-[10px] text-stone-400 mt-1">收成可以拜田頭土地公（全園加快生長）、倒進豬槽餵豬，也能帶回大殿「供」當供品，或拿到齋堂請師姐煮成素菜；雞蛋可以供奉虎爺。</div>`;
                 }
             }
         }
@@ -23069,10 +23116,20 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             showToast(targetType === 'main' ? '🙏 已將清香插入大殿主神香爐，恭請濟公活佛鑒納！' : '🙏 已親手將清香插入天公爐，香煙裊裊、直達天聽！');
         }
 
-        function spawn3DOfferingOnTable(type) {
+        function spawn3DOfferingOnTable(type, farmItems) {
             if (!altarOfferingsGroup || !tigerOfferingsGroup) return;
             const plateMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
             const goldRimMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.3 });
+            if (type === 'farm') {   // a bamboo basket tray heaped with your own harvest
+                const old = altarOfferingsGroup.children.find(c => c.userData.offeringType === type);
+                if (old) altarOfferingsGroup.remove(old);
+                const tr = new THREE.Group(); tr.userData.offeringType = type; tr.position.set(2.75, 0, 0.12);
+                tr.add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.07, 22), new THREE.MeshStandardMaterial({ color: 0xc89a4a, roughness: 0.8 })));
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.022, 8, 24), new THREE.MeshStandardMaterial({ color: 0x9a6a2c, roughness: 0.7 })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.035; tr.add(rim);
+                (farmItems || []).forEach((k, i, arr) => { const m = new THREE.Mesh(fmProduceGeo(k), fmG().vcLeaf); const a = i / arr.length * Math.PI * 2 + 0.4, rr = arr.length > 1 ? 0.15 : 0; m.position.set(Math.cos(a) * rr, 0.04, Math.sin(a) * rr); m.rotation.y = a; m.castShadow = true; tr.add(m); });
+                altarOfferingsGroup.add(tr);
+                return;
+            }
 
             if (type === 'eggs') {
                 const g = new THREE.Group();
@@ -23134,15 +23191,36 @@ YUFO.busy = true; YUFO.t0 = performance.now(); YUFO.lastPour = -1;
             hostGroup.add(tray);
         }
 
-        function openOfferingsModal() { document.getElementById('offeringsModal').classList.remove('hidden'); }
+        function openOfferingsModal() {
+            document.getElementById('offeringsModal').classList.remove('hidden');
+            const el = document.getElementById('offerFarmCount'), S = typeof FARM !== 'undefined' && FARM.st;
+            if (el) { const n = S ? FARM_CROPS.reduce((a, c) => a + (S.inv[c.k] || 0), 0) : 0; el.textContent = n ? `倉庫有 ${n} 份` : '先去農場收成'; }
+        }
         function closeOfferingsModal() { document.getElementById('offeringsModal').classList.add('hidden'); }
         function selectOfferingItem(type, name) {
             if (type === 'lqwater') {
                 if (lqCount() <= 0) { showToast('💧 你還沒有龍泉水。先到廟埕右側的龍泉池邊裝一瓶吧！'); return; }
                 lqSet(lqCount() - 1);
             }
+            const FS = typeof FARM !== 'undefined' && FARM.st;
+            let farmUsed = null, eggUsed = 0;
+            if (type === 'farm') {
+                const ks = FS ? FARM_CROPS.map(c => c.k).filter(k => FS.inv[k] > 0) : [];
+                if (!ks.length) { showToast('🧺 倉庫裡還沒有收成。走過河邊的紅色石拱橋到對岸的問心農場種菜，收成後再來供奉吧！'); return; }
+                farmUsed = ks.sort((a, b) => FS.inv[b] - FS.inv[a]).slice(0, 4);
+                farmUsed.forEach(k => { FS.inv[k]--; }); FS.stats.temple++;
+            }
+            if (type === 'eggs' && FS && FS.inv.egg > 0) { eggUsed = Math.min(5, FS.inv.egg); FS.inv.egg -= eggUsed; }
+            if (farmUsed || eggUsed) { farmSave(); try { farmRefreshAll(); } catch (e) {} }
             closeOfferingsModal();
-            spawn3DOfferingOnTable(type);
+            spawn3DOfferingOnTable(type, farmUsed);
+            if (farmUsed) {
+                moveCameraPreset('altar'); playTempleBellSound(784); setTimeout(() => playTempleBellSound(1046), 380);
+                emitAct('farmtemple');
+                showToast(`🧺 敬獻親手種的${farmUsed.map(k => FARM_CROP[k].e + FARM_CROP[k].name).join('、')}，感謝神明保佑風調雨順、五穀豐收！`);
+                return;
+            }
+            if (eggUsed) { moveCameraPreset('tiger'); playTempleBellSound(784); showToast(`🥚 用自家農場的 ${eggUsed} 顆雞蛋，敬奉下壇金虎爺招財生雞蛋盤！`); return; }
             moveCameraPreset(type === 'eggs' ? 'tiger' : 'altar');
             playTempleBellSound(784);
             showToast(type === 'lqwater' ? '💧 已在大殿供桌敬奉龍泉淨水三杯：清淨甘露供諸佛菩薩，願心如止水、福澤長流！（用掉一瓶龍泉水）' : `🍎 敬獻成功：「${name}」已恭敬擺放於供桌上！`);
